@@ -14,15 +14,20 @@
 // being assembled from planetesimals, and by SUN_FORMED there was nothing yet,
 // so the planet can come out quite different: an ocean world, a small, cold,
 // airless Mars, or nothing at all, just a belt of asteroids where Earth should
-// be (the Gap). Before the Sun formed, it can circle a different star.
+// be (the Gap). Before the Sun formed, it can circle a different star. Before
+// Terra's universe began, it is in another universe, whose laws can differ too
+// (physics.js): it may have no stars or planets at all (empty space), no water,
+// or no chemistry that life could use, and its stars may burn hotter, colder,
+// or not at all.
 //
 // A sheet is one world, so its planet is drawn once per sheet. Divergence is
 // smooth, so neighbouring worlds pass the thresholds together, and the
 // geography blends into the neighbouring worlds' at the edges (geo/blend.js).
 
 import { isTerra } from './core/frame.js';
-import { clamp, fade } from './core/util.js';
+import { logRamp, pick } from './core/util.js';
 import { divergence, u01 } from './macro.js';
+import { TERRA_PHYSICS, physicsFor, physicsNote } from './physics.js';
 
 export const ASTRO_ERA = 5e7;       // orbits can no longer be traced back
 export const MOON_FORMED = 4.51e9;  // the giant impact
@@ -31,23 +36,21 @@ export const SUN_FORMED = 4.57e9;   // the Solar System's collapse
 
 /**
  * @typedef {object} Planet
- * @property {'earth'|'ocean'|'small'|'gap'} kind
+ * @property {'earth'|'ocean'|'small'|'gap'|'void'} kind  void: empty space, in a universe with no planets
  * @property {'one'|'none'|'two'|'big'} moon
  * @property {number} tilt     axial tilt, degrees
  * @property {number} day      hours
  * @property {number} year     days
- * @property {number} dT       mean warming from its orbit, deg C
+ * @property {number} dT       mean warming from its orbit and its physics, deg C
  * @property {'sun'|'orange'|'white'} star
  * @property {boolean} differs  whether its astronomy can differ from Terra's at all
  * @property {''|'lost'|'inward'|'outward'} upheaval  how the Solar System's chaos threw Earth off course, if it did
  * @property {number} pod      its point of divergence, years
+ * @property {import('./physics.js').Physics} physics  the laws of its universe
  */
 
 /** @type {Planet} */
-export const TERRA_PLANET = Object.freeze({ kind: 'earth', moon: 'one', tilt: 23.4, day: 24, year: 365.25, dT: 0, star: 'sun', differs: false, upheaval: '', pod: 0 });
-
-// 0 at a, 1 at b, smooth in log years between
-const logRamp = (p, a, b) => fade(clamp(Math.log(p / a) / Math.log(b / a), 0, 1));
+export const TERRA_PLANET = Object.freeze({ kind: 'earth', moon: 'one', tilt: 23.4, day: 24, year: 365.25, dT: 0, star: 'sun', differs: false, upheaval: '', pod: 0, physics: TERRA_PHYSICS });
 
 // Ways a planet assembled from scratch can come out, with their odds.
 // Since a world parted from Terra, odds that the Solar System's chaos threw
@@ -57,10 +60,6 @@ const UPHEAVALS = [['lost', 0.3], ['inward', 0.35], ['outward', 0.35]];
 const KINDS = [['gap', 0.15], ['small', 0.15], ['ocean', 0.2], ['earth', 0.5]];
 const MOONS = [['none', 0.35], ['two', 0.15], ['big', 0.1], ['one', 0.4]];
 const STARS = [['orange', 0.25], ['white', 0.15], ['sun', 0.6]];
-const pick = (table, u) => {
-  for (const [v, p] of table) { if (u < p) return v; u -= p; }
-  return table[table.length - 1][0];
-};
 
 const memo = new Map();
 /** The planet of sheet (x, y). @returns {Planet} */
@@ -74,11 +73,14 @@ export function planetAt(seed, x, y) {
   else {
     const u = (t) => u01(seed, 'planet', x, y, t);
     const s = logRamp(pod, ASTRO_ERA, 10 * ASTRO_ERA);   // how far orbits have wandered
+    const physics = physicsFor(seed, x, y, pod);
     let kind = u('formed') < logRamp(pod, EARTH_FORMED, SUN_FORMED) ? pick(KINDS, u('kind')) : 'earth';
-    let upheaval = kind !== 'gap' && u('upheaval?') < UPHEAVAL_P * logRamp(pod, ASTRO_ERA, MOON_FORMED) ? pick(UPHEAVALS, u('upheaval')) : '';
+    if (!physics.planets) kind = 'void';
+    else if (!physics.water && kind === 'ocean') kind = 'earth';   // there is no water to drown it
+    let upheaval = kind !== 'gap' && kind !== 'void' && u('upheaval?') < UPHEAVAL_P * logRamp(pod, ASTRO_ERA, MOON_FORMED) ? pick(UPHEAVALS, u('upheaval')) : '';
     if (upheaval === 'lost') kind = 'gap';
     if (kind === 'small' && upheaval) upheaval = '';   // airless either way
-    const moon = kind === 'gap' ? 'none' : u('moon?') < logRamp(pod, MOON_FORMED, EARTH_FORMED) ? pick(MOONS, u('moon')) : 'one';
+    const moon = kind === 'gap' || kind === 'void' ? 'none' : u('moon?') < logRamp(pod, MOON_FORMED, EARTH_FORMED) ? pick(MOONS, u('moon')) : 'one';
     const star = u('star?') < logRamp(pod, SUN_FORMED, 1.05 * SUN_FORMED) ? pick(STARS, u('star')) : 'sun';
     const sym = (t) => 2 * u(t) - 1;
     // the Moon steadies Earth's axis; without one it can lie anywhere
@@ -87,38 +89,51 @@ export function planetAt(seed, x, y) {
     const day = { none: 7 + 9 * u('day'), two: 18 + 12 * u('day'), big: 30 + 20 * u('day'), one: 24 + s * 7 * sym('day') }[moon];
     // pushed inwards, from a hothouse to past the runaway greenhouse; outwards, into deep ice
     const thrown = { inward: 30 + 120 * u('thrown'), outward: -(25 + 45 * u('thrown')) }[upheaval] || 0;
-    const dT = s * 5 * sym('orbit') + thrown;
+    const orbitDT = s * 5 * sym('orbit') + thrown;
     // Kepler: warmth goes as the inverse square root of the orbit's size, the year as its 3/2 power
-    const orbit = (288 / (288 + dT)) ** 2;
+    const orbit = (288 / (288 + orbitDT)) ** 2;
     const year = orbit ** 1.5 * { sun: 365.25, orange: 180 + 120 * u('year'), white: 450 + 250 * u('year') }[star];
-    p = { kind, moon, tilt, day, year, dT, star, differs: true, upheaval, pod };
+    // a dead star warms no orbit, near or far
+    const lit = physics.law !== 'burnt';
+    p = { kind, moon, tilt, day, year, dT: (lit ? orbitDT : 0) + physics.dT, star, differs: true, upheaval, pod, physics };
   }
   if (memo.size > 20000) memo.clear();
   memo.set(key, p);
   return p;
 }
 
-// Whether anything could live on it at all.
+// Whether it has air and a climate.
 export const habitable = (p) => p.kind === 'earth' || p.kind === 'ocean';
+// Whether anything could live on it, climate permitting.
+export const alive = (p) => habitable(p) && p.physics.life;
 
 export const PLANET_KINDS = {
   earth: 'An Earth',
   ocean: 'An ocean world',
   small: 'A small, airless world',
   gap: 'The Gap',
+  void: 'Empty space',
 };
 const MOON_NAMES = { one: 'a Moon like Terra\'s', none: 'no Moon', two: 'two moons', big: 'a Moon far bigger than Terra\'s' };
 const STAR_NAMES = { sun: 'a Sun like Terra\'s', orange: 'a dim orange dwarf', white: 'a hot white star' };
+const starName = (p) => (p.physics.law === 'burnt' ? 'a dead star' : STAR_NAMES[p.star]);
 
-// A sentence or two on what is different about this world's planet and sky,
-// or null if nothing is.
+// A few sentences on what is different about this world's physics, planet and
+// sky, or null if nothing is.
 export function planetNote(p) {
   if (!p.differs) return null;
+  const laws = physicsNote(p.physics);
+  if (p.kind === 'void') return laws;
+  const note = planetOnly(p);
+  return laws ? `${laws} ${note}` : note;
+}
+
+function planetOnly(p) {
   if (p.kind === 'gap') {
     const how = p.upheaval === 'lost'
       ? 'Earth is gone here. Some time since this world parted from Terra, the Solar System\'s chaos threw it into a collision or out into interstellar space, and only a belt of debris is left'
       : 'no Earth formed here. Where it should be there is only a belt of asteroids,';
-    return `The Gap: ${how} circling ${STAR_NAMES[p.star]}. Open space, and nothing lives here.`;
+    return `The Gap: ${how} circling ${starName(p)}. Open space, and nothing lives here.`;
   }
   const lead = {
     earth: '',
@@ -126,13 +141,14 @@ export function planetNote(p) {
     small: 'A small world: Earth never grew to full size here. Like Mars, it had too little gravity to keep its air or its seas, and it is frozen, dry and lifeless. ',
   }[p.kind];
   const facts = [];
-  if (p.star !== 'sun') facts.push(STAR_NAMES[p.star]);
+  if (p.star !== 'sun' && p.physics.law !== 'burnt') facts.push(STAR_NAMES[p.star]);
   if (p.moon !== 'one') facts.push(MOON_NAMES[p.moon]);
   const day = Math.round(p.day);
   facts.push(`${/^(8|11|18)$/.test(String(day)) ? 'an' : 'a'} ${day}-hour day`, `a ${Math.round(p.year)}-day year`, `an axis tilted ${Math.round(p.tilt)}°`);
-  const deg = `${Math.abs(Math.round(p.dT))} °C ${p.dT > 0 ? 'warmer' : 'colder'}`;
-  const orbit = p.upheaval
-    ? ` The Solar System's chaos threw it onto a ${p.upheaval === 'inward' ? 'nearer' : 'further'} orbit than Terra's, ${deg}.`
-    : Math.abs(p.dT) >= 1 ? ` Its orbit runs a little ${p.dT > 0 ? 'nearer' : 'further out'} than Terra's, ${deg}.` : '';
+  const dT = p.dT - p.physics.dT;   // from its orbit alone
+  const deg = `${Math.abs(Math.round(dT))} °C ${dT > 0 ? 'warmer' : 'colder'}`;
+  const orbit = p.physics.law === 'burnt' ? ''
+    : p.upheaval ? ` The Solar System's chaos threw it onto a ${p.upheaval === 'inward' ? 'nearer' : 'further'} orbit than Terra's, ${deg}.`
+    : Math.abs(dT) >= 1 ? ` Its orbit runs a little ${dT > 0 ? 'nearer' : 'further out'} than Terra's, ${deg}.` : '';
   return `${lead}Its sky is its own: ${facts.join(', ')}.${orbit}`;
 }

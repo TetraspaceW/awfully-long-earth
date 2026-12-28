@@ -78,6 +78,8 @@ test('save and load round-trip, keeping game data in ext', () => {
   assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 1 }), /unknown save version/);
   // version 2 was made on older geography, which its provinces no longer match
   assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 2 }), /unknown save version/);
+  // and version 3 on geography from before other physics
+  assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 3 }), /unknown save version/);
 });
 
 test('custom map modes plug into the rasteriser', () => {
@@ -127,8 +129,9 @@ test('the survey describes any sheet without generating it', () => {
   const venus = far.survey(700, -300);
   assert.equal(venus.climate, 'Runaway greenhouse (Venusian)');
   assert.ok(!venus.lineage && !venus.sapient && venus.tech === 0);
-  const early = far.survey(1000, 1000);
+  const early = far.survey(324, 505);
   assert.ok(early.lineage && !early.sapient);
+  assert.ok(!terra.law && !fish.law && !early.law, 'Terra\'s physics, this side of the Big Bang');
   // past Earth's formation, other planets (see planet.js): the Gap and a small
   // world have no climate and nothing living on them, and look the same in
   // every map mode
@@ -139,6 +142,16 @@ test('the survey describes any sheet without generating it', () => {
     assert.equal(new Set(mapModes().map((m) => String(surveyRgb(m.id, s)))).size, 1);
   }
   assert.equal(far.climate(-333, 170), null);
+  // past the Big Bang, other physics (see physics.js): stars that make no
+  // carbon leave seas and air but nothing alive; where no planets form, empty
+  // space, the same in every mode
+  const dead = far.survey(1000, 1000), empty = far.survey(119, 993);
+  assert.equal(dead.law.id, 'carbonless');
+  assert.ok(dead.climate && dead.water && !dead.life && !dead.lineage && !dead.sapient);
+  assert.equal(far.lineage(1000, 1000), null);
+  assert.equal(empty.planet, 'void');
+  assert.ok(empty.law && !empty.climate && !empty.lineage);
+  assert.equal(new Set(mapModes().map((m) => String(surveyRgb(m.id, empty)))).size, 1);
   assert.equal(ocean.dT, far.climate(-175, 421).dT, 'its orbit counted as the engine counts it');
   // it agrees with the engine's other queries, and generates nothing
   assert.equal(venus.dT, far.climate(700, -300).dT);

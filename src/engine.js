@@ -25,6 +25,7 @@ import { BIOME, BIOME_NAMES, cellBiome, cellTemp, seaState, climateName, SEA_STA
 import { development, divergence, eraShift, federationAt, FED_ERA } from './macro.js';
 import { cultureSpecies, habitatName, lineageAt, refreshSpecies, speciesInfo } from './species.js';
 import { habitable, planetAt, planetNote, PLANET_KINDS } from './planet.js';
+import { LAWS } from './physics.js';
 import { rasterTile } from './render.js';
 
 // Terra's present-day neighbours, revealed in a new world.
@@ -181,6 +182,12 @@ export class BigEarth extends Emitter {
     const dT = this.world.atlas.climateAt(x + 0.5, y + 0.5) + p.dT;
     return { dT, name: climateName(dT) };
   }
+  // Whether anything can live on this sheet: it has air, the laws of its
+  // universe allow life, and its climate is neither a snowball nor Venusian.
+  canLive(x, y) {
+    const c = this.climate(x, y);
+    return !!c && planetAt(this.seed, x, y).physics.life && c.dT > -35 && c.dT < 120;
+  }
   // What kind of planet this sheet is (see planet.js), with `name` and
   // `note`, a description of how it and its sky differ from Terra's (or null).
   // Cheap: it doesn't build the sheet's geography.
@@ -199,7 +206,8 @@ export class BigEarth extends Emitter {
   // The sheet's sapient lineage: once revealed, that of most of its peoples;
   // otherwise the one expected at its centre. `notYet` when the lineage has not
   // become sapient by this year; null on a snowball or runaway-greenhouse world,
-  // a small world or the Gap, where nothing does, and for Terra's own humans.
+  // a small world, the Gap or empty space, or under physics that allows no life,
+  // where nothing does, and for Terra's own humans.
   lineage(x, y, Y = this.year) {
     const st = this.stateAt(x, y, Y);
     let sp = null;
@@ -214,8 +222,7 @@ export class BigEarth extends Emitter {
       if (top) sp = { ...top[0], habitat: top[2] };
     }
     if (!sp) {
-      const c = this.climate(x, y);
-      if (!c || c.dT <= -35 || c.dT >= 120) return null;
+      if (!this.canLive(x, y)) return null;
       const lin = lineageAt(this.seed, x + 0.5, y + 0.5);
       sp = { ...speciesInfo(lin.species, lin.pod, lin.variant), habitat: habitatName(lin) };
     }
@@ -230,18 +237,21 @@ export class BigEarth extends Emitter {
    * is cheap enough, tens of microseconds, to map thousands of unrevealed worlds.
    * A revealed sheet agrees with it in the large: its planet, its climate, the
    * lineage most of its peoples belong to, its era and its federations.
-   * @returns {{x: number, y: number, planet: 'earth'|'ocean'|'small'|'gap',
+   * @returns {{x: number, y: number, planet: 'earth'|'ocean'|'small'|'gap'|'void',
+   *   law: {id: string, name: string} | null, water: boolean, life: boolean,
    *   dT: number, climate: string | null, shift: number,
    *   pod: number, sapient: boolean, tech: number,
    *   lineage: {id: string, name: string, plural: string, hue: number} | null,
    *   federation: string | null}}
-   *   planet: what kind of planet it is (see planet.js); dT: mean warming
-   *   against Terra, its orbit included; climate: its name, as climate(x, y)
+   *   planet: what kind of planet it is (see planet.js), void if its universe
+   *   has none; law: how its universe's physics differs from Terra's, if it
+   *   does (see physics.js); water, life: whether its physics allows them;
+   *   dT: mean warming against Terra, its orbit and physics included; climate: its name, as climate(x, y)
    *   gives it (null on a small world and the Gap, which have no air);
    *   shift: years ahead (+) or behind (-) Terra;
    *   pod: years since its history parted from Terra's; lineage: the one that
-   *   becomes sapient here (null on snowball and Venusian worlds, small worlds
-   *   and the Gap); sapient: whether it has by 2000 CE; tech: the technology
+   *   becomes sapient here (null on snowball and Venusian worlds, small worlds,
+   *   the Gap, and wherever the physics allows no life); sapient: whether it has by 2000 CE; tech: the technology
    *   its era supports (0 if not sapient); federation: id of the interworld
    *   federation holding the sheet's centre
    */
@@ -253,7 +263,7 @@ export class BigEarth extends Emitter {
     const lin = lineageAt(this.seed, gx, gy);
     const shift = eraShift(this.seed, gx, gy, Y);
     const E = Y + shift;
-    const alive = air && dT > -35 && dT < 120;
+    const alive = air && p.physics.life && dT > -35 && dT < 120;
     const sapient = alive && E >= -300000;
     let lineage = null;
     if (alive) {
@@ -262,6 +272,8 @@ export class BigEarth extends Emitter {
     }
     return {
       x, y, planet: p.kind, dT, climate: air ? climateName(dT) : null, shift, pod: lin.pod, sapient, lineage,
+      law: p.physics.law ? { id: p.physics.law, name: LAWS[p.physics.law].name } : null,
+      water: p.physics.water, life: p.physics.life,
       tech: sapient ? techCap(E) * development(this.seed, gx, gy, Y) : 0,
       federation: sapient && E >= FED_ERA ? (federationAt(this.seed, gx, gy, Y)?.id ?? null) : null,
     };

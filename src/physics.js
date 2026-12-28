@@ -1,0 +1,149 @@
+// What laws of nature a sheet's universe runs on. A world's point of divergence
+// (macro.js) says how long ago its history parted from Terra's. Past 13.8
+// billion years, the age of Terra's universe, it parted before there was a
+// universe to part in.
+//
+// So the worlds out there are other universes. In eternal inflation, Terra's
+// universe is one bubble that formed in an inflating false vacuum, which goes on
+// forming others; a world that parted before the Big Bang lies in another bubble.
+// In the string landscape each bubble settles into one of a vast number of
+// vacua, each with its own constants of nature, and bubbles form within bubbles,
+// each a step across the landscape. One that formed near ours in the parent's
+// history is a few steps away, with constants close to ours; reaching further
+// back crosses more steps and lands further away. So the physics differs by
+// degrees, in three stages, each spreading out over a factor of ten or a hundred
+// in how far back a world parted:
+//
+//   BIG_BANG     The constants are a little off Terra's, by a percent or so.
+//                Chemistry works as it does on Terra, but stars burn a little
+//                hotter or cooler, and the nuclear resonance by which stars make
+//                carbon (the Hoyle state) can miss, either way: shifts this small
+//                cut carbon or oxygen a hundredfold (Oberhummer et al. 2000).
+//                Without carbon nothing lives; without oxygen there is no water.
+//   VACUUM_ERA   Another vacuum: the same kinds of particles and forces, in quite
+//                different strengths. These are the fine-tuning literature's
+//                universes: no weak force, yet stars and life (Harnik, Kribs and
+//                Perez 2006); dark energy too strong for galaxies to form
+//                (Weinberg 1987), or negative, so the universe is falling back
+//                together; a strong force a few percent stronger, binding the
+//                diproton so that the Big Bang burned the hydrogen (Dyson 1971),
+//                or weaker, so the deuteron comes apart and no star can light;
+//                gravity so strong that the stars burned out long ago.
+//   LAWS_ERA     Other laws altogether: more or fewer dimensions of space, in
+//                which no orbit or atom is stable (Ehrenfest 1917, Tegmark 1997),
+//                or a Higgs field strong enough that protons decay and no atom
+//                forms (Agrawal et al. 1998).
+//
+// Some universes at every stage can still hold life. Like a planet (planet.js),
+// a universe is drawn once per sheet, and the odds of each outcome grow with
+// the point of divergence. The stages' spacing is a choice, made so they spread
+// across the plane: other constants start about a thousand sheets out, other
+// vacua a few thousand, other laws ten thousand or so.
+
+import { logRamp, pick } from './core/util.js';
+import { u01 } from './macro.js';
+
+export const BIG_BANG = 1.38e10;     // the age of Terra's universe
+export const VACUUM_ERA = 1.38e12;   // other vacua, spread out by 100 times this
+export const LAWS_ERA = 1e17;        // other laws, spread out by 1000 times this
+
+/**
+ * @typedef {object} Physics
+ * @property {string} law       '' for Terra's physics; else a key of LAWS
+ * @property {number} dT        warming it brings, deg C: hotter or cooler stars, a
+ *                              blueshifted sky, a dead star
+ * @property {boolean} planets  whether there are stars and planets at all
+ * @property {boolean} water    whether there is water
+ * @property {boolean} life     whether its chemistry allows life
+ */
+
+/** @type {Physics} */
+export const TERRA_PHYSICS = Object.freeze({ law: '', dT: 0, planets: true, water: true, life: true });
+
+// Each stage's outcomes and odds. '' falls through to the stage before.
+const CONSTANTS = [['carbonless', 0.25], ['oxygenless', 0.2], ['tuned', 0.55]];
+const VACUA = [['weakless', 0.2], ['void', 0.2], ['crunch', 0.1], ['helium', 0.1], ['starless', 0.1], ['burnt', 0.1], ['', 0.2]];
+const LAWS_TABLE = [['dimensions', 0.25], ['atomless', 0.15], ['', 0.6]];
+
+const BUBBLE = 'Its universe began in another bubble of the inflating vacuum, before Terra\'s did';
+const VACUUM = 'Its universe settled into another vacuum';
+const OTHER = 'Its universe\'s laws are other than Terra\'s altogether';
+const deg = (dT) => `${Math.abs(Math.round(dT))} °C`;
+
+// What each law does, a short name, and a description. dT(s, u): s is how far
+// constants have wandered (0 to 1 over the first stage), u a uniform draw.
+export const LAWS = {
+  tuned: {
+    name: 'constants a little off Terra\'s',
+    dT: (s, u) => s * 18 * (2 * u - 1),
+    note: (ph) => `${BUBBLE}, and its constants of nature are a little off Terra's. Chemistry works as it does on Terra${Math.abs(ph.dT) < 1 ? '.'
+      : `, but its stars burn a little ${ph.dT > 0 ? 'hotter' : 'cooler'}, ${deg(ph.dT)} ${ph.dT > 0 ? 'warmer' : 'colder'} for this world.`}`,
+  },
+  carbonless: {
+    name: 'stars that make no carbon', life: false,
+    note: () => `${BUBBLE}, with constants a little off Terra's: enough that the nuclear resonance by which stars make carbon misses. Its stars made almost no carbon, so its planets can have seas and air, but nothing lives.`,
+  },
+  oxygenless: {
+    name: 'stars that make no oxygen', water: false, life: false,
+    note: () => `${BUBBLE}, with constants a little off Terra's: enough that its stars, making carbon too readily, burned almost none of it on into oxygen. Without oxygen there is no water: its planets are graphite and carbide, with dry basins, and nothing lives.`,
+  },
+  weakless: {
+    name: 'no weak force',
+    dT: (s, u) => -(5 + 25 * u),
+    note: () => `${VACUUM}, with no weak force at all. Nothing is radioactive and there are no neutrinos, and its stars, burning deuterium, are small and dim. Life can arise all the same.`,
+  },
+  void: {
+    name: 'no galaxies, no stars', planets: false,
+    note: () => `${VACUUM}, whose dark energy is far stronger than Terra's: space flew apart before gas could fall together, and no galaxy, star or planet ever formed. There is only darkness and a thin, cold gas.`,
+  },
+  crunch: {
+    name: 'falling back together',
+    dT: (s, u) => 150 + 750 * u,
+    note: (ph) => `${VACUUM}, whose dark energy is negative: its expansion stopped, and it is falling back together. The afterglow of its Big Bang is blueshifted to a furnace's heat, ${deg(ph.dT)} hotter than Terra, and any seas have boiled away.`,
+  },
+  helium: {
+    name: 'no hydrogen, no water', water: false, life: false,
+    note: () => `${VACUUM}, whose strong force is a few percent stronger than Terra's: enough to bind two protons together, so its Big Bang burned nearly all its hydrogen into helium. There is almost no water: its planets are dry rock, and nothing lives.`,
+  },
+  starless: {
+    name: 'no star ever lit', planets: false,
+    note: () => `${VACUUM}, whose strong force is a few percent weaker than Terra's: too weak to hold a proton and a neutron together, so hydrogen cannot fuse. No star ever lit and no planet formed; there are only dark clouds of hydrogen and helium.`,
+  },
+  burnt: {
+    name: 'stars long burned out',
+    dT: (s, u) => -(215 + 20 * u),
+    note: () => `${VACUUM}, where gravity is far stronger than Terra's. Its stars were small, fierce and brief, and all burned out long ago: everything here circles a dead star in the dark, frozen solid.`,
+  },
+  dimensions: {
+    name: 'other dimensions', planets: false,
+    note: () => `${OTHER}: its space does not have three dimensions. With more, no orbit and no atom is stable; with fewer, nothing complex holds together. There is nothing here to stand on, or to see.`,
+  },
+  atomless: {
+    name: 'no atoms', planets: false,
+    note: () => `${OTHER}: its Higgs field is several times stronger, so the proton outweighs the neutron and decays. There are no atoms, only a thin fog of neutrons, and nothing forms.`,
+  },
+};
+
+/**
+ * The physics of sheet (x, y), whose history parted from Terra's pod years ago.
+ * @returns {Physics}
+ */
+export function physicsFor(seed, x, y, pod) {
+  if (pod < BIG_BANG) return TERRA_PHYSICS;
+  const u = (t) => u01(seed, 'physics', x, y, t);
+  let law = '';
+  if (u('laws?') < logRamp(pod, LAWS_ERA, 1000 * LAWS_ERA)) law = pick(LAWS_TABLE, u('laws'));
+  if (!law && u('vacuum?') < logRamp(pod, VACUUM_ERA, 100 * VACUUM_ERA)) law = pick(VACUA, u('vacuum'));
+  if (!law && u('constants?') < logRamp(pod, BIG_BANG, 10 * BIG_BANG)) law = pick(CONSTANTS, u('constants'));
+  if (!law) return TERRA_PHYSICS;
+  const L = LAWS[law];
+  return {
+    law,
+    dT: L.dT ? L.dT(logRamp(pod, BIG_BANG, 10 * BIG_BANG), u('dT')) : 0,
+    planets: L.planets !== false, water: L.water !== false, life: L.life !== false,
+  };
+}
+
+// A sentence or two on how this universe's physics differs from Terra's, or
+// null if it doesn't.
+export const physicsNote = (ph) => (ph.law ? LAWS[ph.law].note(ph) : null);

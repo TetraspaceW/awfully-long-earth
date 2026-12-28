@@ -20,7 +20,9 @@ over from humans. A thousand out, other branches of life have become sapient,
 many worlds have no one sapient yet, and a few run millennia ahead of Terra in
 interworld federations. Thousands out, the planets themselves differ: ocean
 worlds, small airless worlds, and the Gap, where there is no Earth at all, only
-asteroids. Click any world, however far, and **send an expedition** to reveal it.
+asteroids. Further out still, worlds parted from Terra before its universe
+began, and the laws of nature differ: stars that make no carbon, universes with
+no weak force, dark energy that tore space apart before any star could form. Click any world, however far, and **send an expedition** to reveal it.
 
 There is no time control: Big Earth exists only in its present. Other eras show up
 only as distance from Terra: the further out a sheet is, the further its
@@ -290,6 +292,32 @@ own sky, and the first lost or thrown Earths, start a few hundred sheets out.
 About 1,000 sheets out a twentieth of worlds are past Earth's formation; at
 10,000 sheets it is about three in five.
 
+### Other physics
+
+Past 13.8 billion years a world's history parted before Terra's universe
+began, so it is in another universe, and the laws of nature can differ too
+(`src/physics.js`). In eternal inflation, Terra's universe is one bubble in an
+inflating false vacuum that goes on forming others; in the string landscape,
+each bubble settles into one of a vast number of vacua with constants of their
+own, and bubbles form within bubbles, each a step across the landscape. A bubble
+that formed near ours in the parent's history is a few steps away; reaching
+further back crosses more. So the physics differs by degrees, in three stages,
+and some universes at every stage can still hold life:
+
+| Divergence | What can differ |
+|---|---|
+| Over 13.8 billion years (the Big Bang), spreading fully by 138 billion | The constants of nature, by a percent or so. Chemistry works as on Terra, but stars burn a little hotter or cooler (up to 18 °C either way), and shifts this small can make the resonance by which stars make carbon miss. One universe in four has **stars that make no carbon**: its planets have seas and air, but nothing lives. One in five has **stars that make no oxygen**, so no water: dry graphite and carbide worlds, lifeless |
+| Over 1.38 trillion years, spreading fully by 138 trillion | Another vacuum: the same kinds of particles and forces in quite different strengths, the fine-tuning literature's universes. **No weak force**, yet stars (small and dim) and life. Dark energy so strong that **no galaxy or star formed**: empty space. Dark energy negative, so the universe is **falling back together** and its sky is a furnace. A strong force a few percent stronger, so **the Big Bang burned the hydrogen** and there is no water; or weaker, so **no star ever lit**. Gravity so strong that **the stars burned out** long ago, leaving worlds frozen in the dark |
+| Over 100 quadrillion years, spreading fully by 100 quintillion | Other laws altogether: **other numbers of dimensions**, in which no orbit or atom is stable, or **no atoms**, the proton decaying away. Empty space |
+
+Like planets, these blend into the neighbouring worlds near the edges: empty
+space opens out of the Gap or its neighbours' seas, and dry or lifeless rock
+gives way to green land along a ragged line. The stages' spacing is a choice,
+made so they spread across the plane: universes with constants of their own
+start about a thousand sheets out, other vacua a few thousand, other laws about
+ten thousand. A quarter of worlds 3,000 sheets out are past the Big Bang, and
+half at 10,000.
+
 ### Climate
 
 Big Earth has no single climate. Each place's climate state comes from a smooth
@@ -358,6 +386,7 @@ src/geo/        sheet geography and the Atlas; public entry geo/index.js
 src/macro.js    drift from Terra, macro targets, interworld federations
 src/species.js  which lineage became sapient where
 src/planet.js   other Earths: each world's planet and sky
+src/physics.js  other universes: each world's laws of nature
 src/world/      the World and its snapshots; population, economy, queries
 src/history/    sheet generation: the backstory millennium as a pipeline of systems
 src/terra.js    real Earth's 1-2000 CE record

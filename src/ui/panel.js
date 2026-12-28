@@ -131,7 +131,7 @@ export function unrevealedNote(app, x, y) {
   const fed = engine.survey(x, y).federation ? ' Its region lies within an interworld federation.' : '';
   return `<section><p class="note">This world has not been revealed yet. The nearest revealed world is ${far(near)} away.${fed}</p>
     <div class="row-btns"><button class="primary" data-expedition="${x},${y}">Send an expedition</button></div>
-    <p class="fine">An expedition reveals this world on its own. With no revealed neighbours, it is shaped by Big Earth's large-scale patterns alone: its planet, its climate, who lives there and their era. Its neighbours can then be revealed as usual.</p></section>`;
+    <p class="fine">An expedition reveals this world on its own. With no revealed neighbours, it is shaped by Big Earth's large-scale patterns alone: its physics and planet, its climate, who lives there and their era. Its neighbours can then be revealed as usual.</p></section>`;
 }
 
 // "1 sheet", "373 sheets", "12,400 sheets".
@@ -165,10 +165,11 @@ function speciesNote(app, x, y) {
 // A world nothing could live on has no timeline to run ahead or behind on.
 function driftNote(app, x, y) {
   const shift = app.engine.drift(x, y, app.Y);
-  const lifeless = !app.engine.climate(x, y);
+  const lifeless = !app.engine.canLive(x, y);
   if (Math.abs(shift) < 150 && !lifeless) return '';
   const pod = app.engine.divergence(x, y, app.Y);
-  const when = pod > 4.5e9 ? ' (before Terra itself formed)' : '';
+  // 13.8 billion years: the age of Terra's universe (physics.js)
+  const when = pod > 13.8e9 ? ' (before Terra\'s universe began)' : pod > 4.5e9 ? ' (before Terra itself formed)' : '';
   if (lifeless) return `<p class="drift">Its history parted from Terra's about ${spanYears(pod)} years ago${when}.</p>`;
   const own = app.Y + shift < -300000 ? ' No sapient species has arisen here yet.' : '';
   return `<p class="drift">Its history parted from Terra's about ${spanYears(pod)} years ago${when}, and it runs about ${spanYears(shift)} years ${shift > 0 ? 'ahead of' : 'behind'} Terra.${own}</p>`;

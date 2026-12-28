@@ -24,15 +24,17 @@ export function spanYears(n) {
 export const sheetsApart = (ax, ay, bx, by) => Math.round(Math.hypot(ax - bx, ay - by));
 
 // What the survey (BigEarth#survey) says about an unrevealed world, as short
-// HTML phrases: its planet, its climate, who lives there and their era.
+// HTML phrases: its planet and physics, its climate, who lives there and their era.
 export function surveyFacts(s) {
-  if (s.planet === 'gap') return ['The Gap, with no planet, only asteroids'];
-  if (s.planet === 'small') return ['A small, airless world where nothing lives'];
+  const laws = s.law ? [`other physics: ${esc(s.law.name)}`] : [];
+  if (s.planet === 'void') return ['Empty space, with no stars or planets', ...laws];
+  if (s.planet === 'gap') return ['The Gap, with no planet, only asteroids', ...laws];
+  if (s.planet === 'small') return ['A small, airless world where nothing lives', ...laws];
   const t = Math.round(s.dT);
-  const out = [`${esc(s.climate)}, ${Math.abs(t) < 1 ? 'as warm as Terra' : `${t > 0 ? '+' : '−'}${Math.abs(t)} °C against Terra`}`];
+  const out = [`${esc(s.climate)}, ${Math.abs(t) < 1 ? 'as warm as Terra' : `${t > 0 ? '+' : '−'}${Math.abs(t)} °C against Terra`}`, ...laws];
   if (s.planet === 'ocean') out.push('an ocean world');
   const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
-  if (!s.lineage) out.push('nothing can become sapient here');
+  if (!s.lineage) out.push(s.life === false ? 'nothing lives here' : 'nothing can become sapient here');
   else if (!s.sapient) out.push(`${esc(cap(s.lineage.plural))}, not yet sapient`);
   else {
     out.push(esc(cap(s.lineage.plural)));

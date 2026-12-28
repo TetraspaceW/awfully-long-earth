@@ -8,6 +8,14 @@ export const clamp01 = (v) => Math.max(0, Math.min(1, v));
 // cubic smoothstep on [0, 1]
 export const fade = (t) => t * t * (3 - 2 * t);
 export const lerp = (a, b, t) => a + (b - a) * t;
+// 0 at a, 1 at b, smooth in log(p) between (for spans of years that cover
+// powers of ten)
+export const logRamp = (p, a, b) => fade(clamp(Math.log(p / a) / Math.log(b / a), 0, 1));
+// The value drawn by u in [0, 1) from a table of [value, odds] (odds summing to 1).
+export function pick(table, u) {
+  for (const [v, p] of table) { if (u < p) return v; u -= p; }
+  return table[table.length - 1][0];
+}
 
 // Piecewise-linear lookup in a table of [x, y] points (flat beyond the ends).
 export function piecewise(pts, x) {

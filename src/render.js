@@ -17,7 +17,7 @@
 
 import { H, W } from './core/frame.js';
 import { hashN } from './core/random.js';
-import { BIOME, HAB, cellBiome, cellTemp, seaState } from './geo/index.js';
+import { BIOME, HAB, SURFACE, cellBiome, cellTemp, seaState } from './geo/index.js';
 import { density } from './world/stats.js';
 import { cultureSpecies } from './species.js';
 
@@ -27,8 +27,12 @@ import { cultureSpecies } from './species.js';
 export const BIOME_RGB = [
   [27, 52, 78], [232, 238, 240], [160, 163, 140], [78, 105, 78], [136, 125, 112], [214, 192, 140],
   [184, 180, 112], [108, 150, 84], [181, 164, 82], [62, 122, 62], [128, 174, 92], [92, 112, 70],
-  [150, 98, 66], [168, 104, 72],
+  [150, 98, 66], [168, 104, 72], [100, 98, 96],
 ];
+// barren land and basins where there is air but never was water: ochre, against
+// an airless world's rust
+const DRY_RGB = [188, 158, 108];
+const dry = (geo, k) => geo.surface && geo.surface[k] === SURFACE.DRY;
 
 export const GREY = [150, 150, 145];
 export const UNKNOWN = [128, 128, 128];
@@ -106,8 +110,8 @@ export function clearColorCache(world) { if (world) caches.delete(world); }
 //   border(cell) -> value     cells whose value differs from their right or
 //                             lower neighbour's (and is non-zero) get a dark edge
 //   survey(info) -> rgb       colour an unrevealed world from BigEarth#survey
-//                             (not called for the Gap or a small world, which
-//                             look the same in every mode)
+//                             (not called for the Gap, empty space or a small
+//                             world, which look the same in every mode)
 //   legend                    { kind: 'text', text } or { kind: 'ramp', title, from, to },
 //                             plus survey: what the survey colours mean
 // `cell` is { world, snap, r (province id), biome, Y, focus }.
@@ -152,13 +156,20 @@ function lineageRgb(info) {
 }
 const quiet = (info) => mix(climateRgb(info.dT), [70, 74, 80], info.sapient ? 0.45 : 0.7);
 const fedRgb = (id) => hsl(hashN(id) % 360, 62, 56);
-// An ocean world from afar: deeper blue, unless its sea is frozen or boiling.
-const climateOrSea = (info) => (info.planet === 'ocean' && info.dT > -18 && info.dT < 60
-  ? mix(climateRgb(info.dT), [30, 62, 96], 0.55) : climateRgb(info.dT));
+// A world's climate from afar. An ocean world is deeper blue, unless its sea is
+// frozen or boiling; one with no water is ochre rock; one where nothing lives
+// is greyed, its rock bare.
+function climateOrSea(info) {
+  if (info.water === false) return [200, 168, 108];
+  const rgb = info.planet === 'ocean' && info.dT > -18 && info.dT < 60
+    ? mix(climateRgb(info.dT), [30, 62, 96], 0.55) : climateRgb(info.dT);
+  return info.life === false ? mix(rgb, [116, 118, 122], 0.55) : rgb;
+}
 
 // Worlds with nothing on them to map, the same in every mode: the Gap's open
-// space, and a small world's dusty rock (pinker than a Venusian world's).
-const LIFELESS_RGB = { gap: [14, 16, 26], small: [196, 126, 98] };
+// space, empty space where no planets form, and a small world's dusty rock
+// (pinker than a Venusian world's).
+const LIFELESS_RGB = { gap: [14, 16, 26], void: [3, 3, 6], small: [196, 126, 98] };
 
 /** The colour of an unrevealed world in a map mode, from BigEarth#survey(x, y). */
 export function surveyRgb(modeId, info) {
@@ -223,7 +234,7 @@ registerMapMode({
 
 registerMapMode({
   id: 'terrain', label: 'Terrain',
-  legend: { kind: 'text', text: 'Climate and terrain at this date', survey: 'Unrevealed worlds: their climate; ocean worlds deeper blue, small airless worlds pink, the Gap black' },
+  legend: { kind: 'text', text: 'Climate and terrain at this date', survey: 'Unrevealed worlds: their climate; ocean worlds deeper blue, worlds with no water ochre, lifeless ones grey, small airless worlds pink, the Gap and empty space black' },
   survey: climateOrSea,
 });
 
@@ -243,8 +254,13 @@ export function terrainRgb(geo, k, Y, b = cellBiome(geo, k, Y)) {
     const depth = Math.min(1, -geo.elev[k] / 0.4);
     const sea = seaState(geo, k, Y);
     if (sea === 'void') return spaceRgb(geo, k);
-    // a small world's lowlands: dust-filled basins that never held seas long
-    if (sea === 'basin') return mix([150, 92, 64], [110, 64, 48], Math.min(1, -geo.elev[k] / 0.3));
+    if (sea === 'empty') return emptyRgb(geo, k);
+    // a small world's lowlands: dust-filled basins that never held seas long;
+    // where there never was water, dry ochre ones
+    if (sea === 'basin') {
+      const d = Math.min(1, -geo.elev[k] / 0.3);
+      return dry(geo, k) ? mix([162, 132, 90], [118, 92, 62], d) : mix([150, 92, 64], [110, 64, 48], d);
+    }
     const T = cellTemp(geo, k, Y);
     if (sea === 'dry') return mix([128, 84, 62], [84, 50, 40], depth);
     rgb = mix([52, 92, 120], [20, 38, 60], depth);
@@ -253,11 +269,20 @@ export function terrainRgb(geo, k, Y, b = cellBiome(geo, k, Y)) {
     if (sea === 'steam') rgb = mix(rgb, [150, 146, 130], Math.min(1, (T - 60) / 50));
     return rgb;
   }
+  if (b === BIOME.BARREN && dry(geo, k)) rgb = DRY_RGB;
   const shade = 1 + Math.min(0.25, geo.elev[k] * 0.3);
   rgb = rgb.map((v) => v * shade);
   // scorched rock darkens and reddens as it heats towards Venus
   if (b === BIOME.SCORCHED) rgb = mix(rgb, [96, 40, 30], Math.min(1, (cellTemp(geo, k, Y) - 48) / 350));
   return rgb;
+}
+
+// Empty space, in a universe with no stars or planets: near-black, with a faint
+// haze of gas that runs on across sheet edges.
+function emptyRgb(geo, k) {
+  const X = geo.x * W + (k % W), Y = geo.y * H + ((k / W) | 0);
+  const g = 2 + 3 * Math.sin(X / 41 + 2 * Math.sin(Y / 57)) ** 2 * Math.sin(Y / 37 + Math.sin(X / 29)) ** 2;
+  return [3 + g, 3 + g, 6 + 1.5 * g];
 }
 
 // The Gap: dark space with a scatter of asteroids, thicker along the belt.
