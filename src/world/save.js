@@ -6,10 +6,17 @@
 // version to MIGRATIONS; loading runs every migration in turn. A version with
 // no migration is rejected.
 //
+// Geography is rebuilt from the seed, and saved history refers to provinces by
+// index, so a change to any sheet's geography also needs a new version (with no
+// migration): an older save replayed onto the new geography would put its states
+// on the wrong land.
+//
 // Version 2: sheets exist only in the present. Version-1 saves can hold sheets
 // from other millennia, so they are not loaded.
+// Version 3: geography changed (other planets, turned climate belts, terrain
+// matched to Terra's spectrum), so version-2 saves are not loaded.
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 // MIGRATIONS[v] turns a version-v save object into a version-(v+1) one.
 const MIGRATIONS = {};

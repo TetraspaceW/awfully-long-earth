@@ -46,7 +46,7 @@ export function createToast(app) {
   app.bus.on('toast', (msg) => {
     t.textContent = msg; t.hidden = false;
     clearTimeout(timer);
-    timer = setTimeout(() => { t.hidden = true; }, 3200);
+    timer = setTimeout(() => { t.hidden = true; }, Math.max(3200, 60 * msg.length));   // time to read it
   });
 }
 
@@ -177,12 +177,15 @@ export function autosaver(getWorld, onFail) {
   };
 }
 
+// The world kept in the browser: { world }, null if there is none, or
+// { refused } with the reason if there is one that can't be loaded.
 export async function loadSaved() {
+  let code;
+  try { code = await storeLoad(); } catch (e) { return { world: null }; }
+  if (!code) return { world: null };
   try {
-    const code = await storeLoad();
-    if (!code) return null;
-    return await worldFromCode(code);
+    return { world: await worldFromCode(code) };
   } catch (e) {
-    return null;
+    return { world: null, refused: /unknown save version/.test(e.message) ? 'version' : 'unreadable' };
   }
 }

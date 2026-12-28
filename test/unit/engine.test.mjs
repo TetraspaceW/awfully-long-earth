@@ -5,6 +5,7 @@ import { World } from '../../src/world/world.js';
 import { SAVE_VERSION } from '../../src/world/world.js';
 import { registerMapMode, mapModes } from '../../src/render.js';
 import { W, H } from '../../src/core/frame.js';
+import { Atlas } from '../../src/geo/index.js';
 
 const earth = BigEarth.create({ seed: 99, ring: [[1, 0]] });
 
@@ -53,6 +54,19 @@ test('players, profiles, peoples and the macro layer', () => {
   assert.equal(earth.drift(0, 0), 0);
 });
 
+test('a sheet\'s planet and climate come without building its geography', () => {
+  const atlas = new Atlas(20000);
+  const e = new BigEarth(new World(20000, { atlas }));
+  const gap = [-209, 391];   // the Gap, for this seed
+  e.planet(...gap); e.climate(...gap); e.planet(5000, 5000); e.climate(5000, 5000);
+  assert.equal(atlas.cache.size, 0, 'no sheet was built');
+  assert.equal(e.planet(...gap).kind, 'gap');
+  assert.equal(e.climate(...gap), null);
+  const { name, note, ...p } = e.planet(...gap);
+  assert.ok(name && note);
+  assert.deepEqual(p, { ...e.sheet(...gap).planet }, 'the same planet as its geography was built with');
+});
+
 test('save and load round-trip, keeping game data in ext', () => {
   earth.world.ext.game = { turn: 3 };
   const json = earth.save();
@@ -62,6 +76,8 @@ test('save and load round-trip, keeping game data in ext', () => {
   assert.deepEqual(back.world.ext, { game: { turn: 3 } });
   assert.throws(() => World.deserialize({ v: 999 }), /unknown save version/);
   assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 1 }), /unknown save version/);
+  // version 2 was made on older geography, which its provinces no longer match
+  assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 2 }), /unknown save version/);
 });
 
 test('custom map modes plug into the rasteriser', () => {
