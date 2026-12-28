@@ -23,6 +23,36 @@ import { TERRA_PLANET, planetAt } from '../planet.js';
 // tilt and orbit change the climate. These blend into the neighbouring worlds
 // near the edges (blend.js), so nothing jumps at an edge.
 
+/**
+ * @typedef {object} Region  a province
+ * @property {number} id       index in sheet.regions
+ * @property {string} code     Terra: ISO code with split suffix ("RUS-FE"); elsewhere the index
+ * @property {number} cells    cells, including shelves that are only land in glacial times
+ * @property {number} cellsNow cells above today's sea level
+ * @property {number} cx       centroid, in cells
+ * @property {number} cy
+ * @property {number} habNow   habitability today; habGlacial at the glacial maximum
+ * @property {number} habGlacial
+ * @property {boolean} coastal
+ * @property {number[]} adj    land-neighbour region ids on the same sheet
+ * @property {Map<number, number>} sea  regions reachable by sea -> crossing length
+ * @property {number} biome    dominant biome today
+ * @property {number} steppe   share of steppe and desert
+ *
+ * @typedef {object} Sheet
+ * @property {number} x
+ * @property {number} y
+ * @property {boolean} earth       whether this is Terra
+ * @property {import('../planet.js').Planet} planet  what kind of planet it is
+ * @property {Float32Array} elev   per cell; 0 = today's sea level
+ * @property {Float32Array} temp   per cell, deg C today
+ * @property {Float32Array} moist  per cell; >= 1.5 marks a fertile river valley, BARREN_MOIST airless land
+ * @property {Uint8Array} land     per cell, today
+ * @property {Uint8Array} surface  per cell, SURFACE: air, airless (a small world) or open space (the Gap)
+ * @property {Int16Array} region   per cell: province id, or -1
+ * @property {Region[]} regions
+ */
+
 /** @returns {Sheet} */
 export function buildSheet(worldSeed, x, y) {
   const earth = isTerra(x, y);
@@ -107,7 +137,7 @@ export class Atlas {
     this.cache = new LRU(capacity);
   }
 
-  /** @returns {import('./sheet.js').Sheet} */
+  /** @returns {Sheet} */
   sheet(x, y) {
     if (isTerra(x, y)) return terraSheet();
     const k = posKey(x, y);

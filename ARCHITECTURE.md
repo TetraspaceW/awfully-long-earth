@@ -153,7 +153,9 @@ const json = earth.save();        // BigEarth.load(json)
   e.g. `{ name: 'player-orders', step(run, { Y }, rng) { … run.snap.owner[r] = … } }`.
 - **Events**: `BigEarth` is an `Emitter` (`reveal`, `load`, `*`).
 - **Save data**: `world.ext` round-trips through saves. For format changes,
-  bump `SAVE_VERSION` in `world/save.js` and add a migration there.
+  bump `SAVE_VERSION` in `world/save.js` and add a migration there. Geography
+  isn't saved but rebuilt from the seed, so a change to it needs a bump too,
+  with no migration: older saves' provinces wouldn't match.
 - **Geography cache**: `new Atlas(seed, { capacity })` (from `geo/index.js`)
   sets how many sheets stay in memory (about 0.5 MB each); pass it as
   `new World(seed, { atlas })`.

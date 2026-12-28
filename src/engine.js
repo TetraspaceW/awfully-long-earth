@@ -22,7 +22,7 @@ import { nationProfile } from './profile.js';
 import { BIOME, BIOME_NAMES, cellBiome, cellTemp, seaState, climateName, SEA_STATES } from './geo/index.js';
 import { divergence, eraShift, federationAt } from './macro.js';
 import { cultureSpecies, habitatName, lineageAt, refreshSpecies, speciesInfo } from './species.js';
-import { habitable, planetNote, PLANET_KINDS } from './planet.js';
+import { habitable, planetAt, planetNote, PLANET_KINDS } from './planet.js';
 import { rasterTile } from './render.js';
 
 // Terra's present-day neighbours, revealed in a new world.
@@ -168,8 +168,9 @@ export class BigEarth extends Emitter {
   }
   // What kind of planet this sheet is (see planet.js), with `name` and
   // `note`, a description of how it and its sky differ from Terra's (or null).
+  // Cheap: it doesn't build the sheet's geography.
   planet(x, y) {
-    const p = this.sheet(x, y).planet;
+    const p = planetAt(this.seed, x, y);
     return { ...p, name: PLANET_KINDS[p.kind], note: planetNote(p) };
   }
   // Years this sheet's development runs ahead (+) or behind (-) Terra's.
