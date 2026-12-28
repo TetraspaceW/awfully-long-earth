@@ -5,7 +5,9 @@
 // After an intended change to generation, refresh the hashes with
 //   UPDATE_GOLDEN=1 npm run test:determinism
 // and say in the commit that saves made before it will load but play out
-// differently from then on.
+// differently from then on. If the change alters any sheet's geography, bump
+// SAVE_VERSION as well (see world/save.js): older saves would no longer load
+// onto the right provinces.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';

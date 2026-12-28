@@ -12,7 +12,7 @@ import { createPanel } from './panel.js';
 import { loadSaved, autosaver, createModeBar, createLegend, createToast, createSaveDialog } from './controls.js';
 
 (async function boot() {
-  const saved = await loadSaved();
+  const { world: saved, refused } = await loadSaved();
   const engine = saved ? new BigEarth(saved) : BigEarth.create({ seed: 20000 });
   const app = createApp(engine, new Camera());
 
@@ -36,6 +36,11 @@ import { loadSaved, autosaver, createModeBar, createLegend, createToast, createS
   app.state.cam.centreOn(0.5, 0.5);
   app.refresh();
   if (!saved) save();
+  if (refused) {
+    app.toast(refused === 'version'
+      ? 'Your saved world is from an older version of Big Earth and can\'t be opened here, so this is a new world.'
+      : 'Your saved world could not be read, so this is a new world.');
+  }
   $('loading').hidden = true;
 })();
 

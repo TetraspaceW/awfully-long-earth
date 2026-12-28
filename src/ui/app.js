@@ -24,10 +24,13 @@ export function spanYears(n) {
 export const sheetsApart = (ax, ay, bx, by) => Math.round(Math.hypot(ax - bx, ay - by));
 
 // What the survey (BigEarth#survey) says about an unrevealed world, as short
-// HTML phrases: its climate, who lives there and their era.
+// HTML phrases: its planet, its climate, who lives there and their era.
 export function surveyFacts(s) {
+  if (s.planet === 'gap') return ['The Gap, with no planet, only asteroids'];
+  if (s.planet === 'small') return ['A small, airless world where nothing lives'];
   const t = Math.round(s.dT);
   const out = [`${esc(s.climate)}, ${Math.abs(t) < 1 ? 'as warm as Terra' : `${t > 0 ? '+' : '−'}${Math.abs(t)} °C against Terra`}`];
+  if (s.planet === 'ocean') out.push('an ocean world');
   const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
   if (!s.lineage) out.push('nothing can become sapient here');
   else if (!s.sapient) out.push(`${esc(cap(s.lineage.plural))}, not yet sapient`);

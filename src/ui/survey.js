@@ -36,8 +36,8 @@ const trim = (cache, keep) => {
 export function createSurveyLayer(engine) {
   const infos = new Map();   // `${L}|${cx}|${cy}` -> packed samples
   const imgs = new Map();    // `${mode}|${L}|${cx}|${cy}` -> canvas
-  // lineages and federations are few: stored once, referenced by index
-  let lineages = [], lineageIx = new Map(), feds = [], fedIx = new Map();
+  // planet kinds, lineages and federations are few: stored once, referenced by index
+  let lineages = [], lineageIx = new Map(), feds = [], fedIx = new Map(), planets = [], planetIx = new Map();
   const intern = (list, index, key, value) => {
     let i = index.get(key);
     if (i === undefined) { i = list.length; list.push(value); index.set(key, i); }
@@ -49,7 +49,7 @@ export function createSurveyLayer(engine) {
     const c = {
       L, cx, cy,
       dT: new Float32Array(n), tech: new Float32Array(n), shift: new Float64Array(n), pod: new Float64Array(n),
-      sapient: new Uint8Array(n), lin: new Int16Array(n), fed: new Int32Array(n),
+      sapient: new Uint8Array(n), lin: new Int16Array(n), fed: new Int32Array(n), planet: new Uint8Array(n),
     };
     for (let j = 0; j < SIDE; j++) {
       for (let i = 0; i < SIDE; i++) {
@@ -58,6 +58,7 @@ export function createSurveyLayer(engine) {
         c.dT[k] = s.dT; c.tech[k] = s.tech; c.shift[k] = s.shift; c.pod[k] = s.pod; c.sapient[k] = s.sapient ? 1 : 0;
         c.lin[k] = s.lineage ? intern(lineages, lineageIx, `${s.lineage.id}|${s.lineage.name}`, s.lineage) : -1;
         c.fed[k] = s.federation ? intern(feds, fedIx, s.federation, s.federation) : -1;
+        c.planet[k] = intern(planets, planetIx, s.planet, s.planet);
       }
     }
     return c;
@@ -68,7 +69,7 @@ export function createSurveyLayer(engine) {
     const half = c.L >> 1;
     return {
       x: (c.cx * CH + (k % SIDE) - 1) * c.L + half, y: (c.cy * CH + Math.floor(k / SIDE) - 1) * c.L + half,
-      dT: c.dT[k], tech: c.tech[k], shift: c.shift[k], pod: c.pod[k], sapient: c.sapient[k] === 1,
+      planet: planets[c.planet[k]], dT: c.dT[k], tech: c.tech[k], shift: c.shift[k], pod: c.pod[k], sapient: c.sapient[k] === 1,
       lineage: c.lin[k] < 0 ? null : lineages[c.lin[k]],
       federation: c.fed[k] < 0 ? null : feds[c.fed[k]],
     };
@@ -116,7 +117,7 @@ export function createSurveyLayer(engine) {
 
   function clear() {
     infos.clear(); imgs.clear();
-    lineages = []; lineageIx = new Map(); feds = []; fedIx = new Map();
+    lineages = []; lineageIx = new Map(); feds = []; fedIx = new Map(); planets = []; planetIx = new Map();
   }
 
   return { image, ready, clear };

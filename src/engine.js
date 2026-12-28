@@ -24,6 +24,7 @@ import { nationProfile } from './profile.js';
 import { BIOME, BIOME_NAMES, cellBiome, cellTemp, seaState, climateName, SEA_STATES } from './geo/index.js';
 import { development, divergence, eraShift, federationAt, FED_ERA } from './macro.js';
 import { cultureSpecies, habitatName, lineageAt, refreshSpecies, speciesInfo } from './species.js';
+import { habitable, planetAt, planetNote, PLANET_KINDS } from './planet.js';
 import { rasterTile } from './render.js';
 
 // Terra's present-day neighbours, revealed in a new world.
@@ -171,10 +172,21 @@ export class BigEarth extends Emitter {
   polity(pid) { return this.world.polities.get(pid); }
   culture(cid) { return this.world.cultures.get(cid); }
 
-  // Mean warming against Terra and its name, for a sheet.
+  // Mean warming against Terra and its name, for a sheet: its place in the
+  // climate field plus its orbit. Null for the Gap (no planet) and a small
+  // world (no air to have a climate).
   climate(x, y) {
-    const dT = this.world.atlas.climateAt(x + 0.5, y + 0.5);
+    const p = this.planet(x, y);
+    if (!habitable(p)) return null;
+    const dT = this.world.atlas.climateAt(x + 0.5, y + 0.5) + p.dT;
     return { dT, name: climateName(dT) };
+  }
+  // What kind of planet this sheet is (see planet.js), with `name` and
+  // `note`, a description of how it and its sky differ from Terra's (or null).
+  // Cheap: it doesn't build the sheet's geography.
+  planet(x, y) {
+    const p = planetAt(this.seed, x, y);
+    return { ...p, name: PLANET_KINDS[p.kind], note: planetNote(p) };
   }
   // Years this sheet's development runs ahead (+) or behind (-) Terra's.
   drift(x, y, Y = this.year) { return eraShift(this.seed, x + 0.5, y + 0.5, Y); }
@@ -187,7 +199,7 @@ export class BigEarth extends Emitter {
   // The sheet's sapient lineage: once revealed, that of most of its peoples;
   // otherwise the one expected at its centre. `notYet` when the lineage has not
   // become sapient by this year; null on a snowball or runaway-greenhouse world,
-  // where nothing does, and for Terra's own humans.
+  // a small world or the Gap, where nothing does, and for Terra's own humans.
   lineage(x, y, Y = this.year) {
     const st = this.stateAt(x, y, Y);
     let sp = null;
@@ -202,8 +214,8 @@ export class BigEarth extends Emitter {
       if (top) sp = { ...top[0], habitat: top[2] };
     }
     if (!sp) {
-      const { dT } = this.climate(x, y);
-      if (dT <= -35 || dT >= 120) return null;
+      const c = this.climate(x, y);
+      if (!c || c.dT <= -35 || c.dT >= 120) return null;
       const lin = lineageAt(this.seed, x + 0.5, y + 0.5);
       sp = { ...speciesInfo(lin.species, lin.pod, lin.variant), habitat: habitatName(lin) };
     }
@@ -216,33 +228,40 @@ export class BigEarth extends Emitter {
    * What Big Earth's large-scale patterns say about sheet (x, y), revealed or
    * not, at its centre. Nothing is generated (no geography, no history), so it
    * is cheap enough, tens of microseconds, to map thousands of unrevealed worlds.
-   * A revealed sheet agrees with it in the large: its climate, the lineage most
-   * of its peoples belong to, its era and its federations.
-   * @returns {{x: number, y: number, dT: number, climate: string, shift: number,
+   * A revealed sheet agrees with it in the large: its planet, its climate, the
+   * lineage most of its peoples belong to, its era and its federations.
+   * @returns {{x: number, y: number, planet: 'earth'|'ocean'|'small'|'gap',
+   *   dT: number, climate: string | null, shift: number,
    *   pod: number, sapient: boolean, tech: number,
    *   lineage: {id: string, name: string, plural: string, hue: number} | null,
    *   federation: string | null}}
-   *   dT: mean warming against Terra; shift: years ahead (+) or behind (-) Terra;
+   *   planet: what kind of planet it is (see planet.js); dT: mean warming
+   *   against Terra, its orbit included; climate: its name, as climate(x, y)
+   *   gives it (null on a small world and the Gap, which have no air);
+   *   shift: years ahead (+) or behind (-) Terra;
    *   pod: years since its history parted from Terra's; lineage: the one that
-   *   becomes sapient here (null on snowball and Venusian worlds); sapient: whether
-   *   it has by 2000 CE; tech: the technology its era supports (0 if not sapient);
-   *   federation: id of the interworld federation holding the sheet's centre
+   *   becomes sapient here (null on snowball and Venusian worlds, small worlds
+   *   and the Gap); sapient: whether it has by 2000 CE; tech: the technology
+   *   its era supports (0 if not sapient); federation: id of the interworld
+   *   federation holding the sheet's centre
    */
   survey(x, y) {
     const gx = x + 0.5, gy = y + 0.5, Y = this.year;
-    const dT = this.world.atlas.climateAt(gx, gy);
+    const p = planetAt(this.seed, x, y);
+    const air = habitable(p);
+    const dT = this.world.atlas.climateAt(gx, gy) + p.dT;
     const lin = lineageAt(this.seed, gx, gy);
     const shift = eraShift(this.seed, gx, gy, Y);
     const E = Y + shift;
-    const habitable = dT > -35 && dT < 120;
-    const sapient = habitable && E >= -300000;
+    const alive = air && dT > -35 && dT < 120;
+    const sapient = alive && E >= -300000;
     let lineage = null;
-    if (habitable) {
+    if (alive) {
       const sp = speciesInfo(lin.species, lin.pod, lin.variant);
       lineage = { id: sp.id, name: sp.name, plural: sp.plural, hue: sp.hue };
     }
     return {
-      x, y, dT, climate: climateName(dT), shift, pod: lin.pod, sapient, lineage,
+      x, y, planet: p.kind, dT, climate: air ? climateName(dT) : null, shift, pod: lin.pod, sapient, lineage,
       tech: sapient ? techCap(E) * development(this.seed, gx, gy, Y) : 0,
       federation: sapient && E >= FED_ERA ? (federationAt(this.seed, gx, gy, Y)?.id ?? null) : null,
     };
