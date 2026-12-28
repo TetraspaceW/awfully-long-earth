@@ -4,7 +4,7 @@
 import { formatYear } from '../core/frame.js';
 import { fmtMoney, fmtPop } from '../core/util.js';
 import { cultureCss, polityCss } from '../render.js';
-import { $, esc, signed, speciesTag, tick } from './app.js';
+import { $, esc, sheetsApart, signed, spanYears, speciesTag, tick } from './app.js';
 
 // The side panel: the selected state's profile (if any), the selected sheet,
 // and the leading powers of revealed Big Earth.
@@ -17,7 +17,7 @@ export function createPanel(app) {
   function render() {
     const { x, y } = state.sel;
     const st = engine.stateAt(x, y, app.Y);
-    let html = sheetHeader(app, x, y, st) + compass(app, x, y, st);
+    let html = sheetHeader(app, x, y, st) + (st ? compass(app, x, y, st) : '');
     if (st) html += powersHere(app, x, y) + peoplesHere(app, x, y) + chronicle(st.hist);
     else html += unrevealedNote(app, x, y);
     html += globalPowers(app);
@@ -33,6 +33,11 @@ export function createPanel(app) {
     if (b.dataset.ext) {
       const [nx, ny] = b.dataset.ext.split(',').map(Number);
       app.reveal(nx, ny);
+    } else if (b.dataset.expedition) {
+      const [nx, ny] = b.dataset.expedition.split(',').map(Number);
+      b.disabled = true; b.textContent = 'The expedition sets out…';
+      // let the button repaint before the world is generated
+      setTimeout(() => app.expedition(nx, ny), 30);
     } else if (b.dataset.go) {
       const [nx, ny] = b.dataset.go.split(',').map(Number);
       app.select(nx, ny);
@@ -75,7 +80,7 @@ export function sheetHeader(app, x, y, st) {
   let chip = '<span class="chip">Unrevealed</span>';
   if (st) chip = st.hist.fixed ? '<span class="chip real">Real Earth</span>' : '<span class="chip gen">Generated</span>';
   return `<header class="sheet">
-    <div class="sheet-id">Sheet ${signed(x)} / ${signed(y)}</div>
+    <div class="sheet-id">Sheet ${signed(x)} / ${signed(y)}${x || y ? ` · ${far(sheetsApart(x, y, 0, 0))} from Terra` : ''}</div>
     <h2>${esc(engine.sheetName(x, y))}</h2>
     <div class="meta">${chip}<span>2000 CE</span></div>
     ${climateNote(app, x, y)}
@@ -109,10 +114,27 @@ export function compass(app, x, y, st) {
   </section>`;
 }
 
+// An unrevealed sheet: reveal it if it touches the survey, otherwise send an
+// expedition. The header above has already said what the survey shows there.
 export function unrevealedNote(app, x, y) {
-  return `<section><p class="note">This world has not been revealed yet.
-      ${app.engine.canReveal(x, y) ? 'Click it on the map to generate it from the worlds around it.' : 'Reveal a world next to it first.'}</p></section>`;
+  const { engine } = app;
+  if (engine.canReveal(x, y)) {
+    return `<section><p class="note">This world has not been revealed yet. It borders the survey, so it will be filled in from the worlds around it.</p>
+      <div class="row-btns"><button class="primary" data-ext="${x},${y}">Reveal this world</button></div></section>`;
+  }
+  let near = Infinity;
+  for (const k of engine.positions()) {
+    const [px, py] = k.split(',').map(Number);
+    near = Math.min(near, sheetsApart(x, y, px, py));
+  }
+  const fed = engine.survey(x, y).federation ? ' Its region lies within an interworld federation.' : '';
+  return `<section><p class="note">This world has not been revealed yet. The nearest revealed world is ${far(near)} away.${fed}</p>
+    <div class="row-btns"><button class="primary" data-expedition="${x},${y}">Send an expedition</button></div>
+    <p class="fine">An expedition reveals this world on its own. With no revealed neighbours, it is shaped by Big Earth's large-scale patterns alone: its climate, who lives there and their era. Its neighbours can then be revealed as usual.</p></section>`;
 }
+
+// "1 sheet", "373 sheets", "12,400 sheets".
+const far = (n) => `${n.toLocaleString('en-US')} sheet${n === 1 ? '' : 's'}`;
 
 // This sheet's climate state, against Terra's.
 function climateNote(app, x, y) {
@@ -128,15 +150,6 @@ function speciesNote(app, x, y) {
   if (!sp) return '';
   const lead = sp.notYet ? 'The lineage that will become sapient here' : 'The sapient lineage here';
   return `<p class="climate">${lead}: <b>${esc(sp.plural)}</b> (<i>${esc(sp.sci)}</i>). ${esc(sp.blurb)} <i>${esc(sp.habitat)}.</i></p>`;
-}
-
-// Spans of years, from "1,250" to "3.4 million" to "2.1 × 10^15".
-function spanYears(n) {
-  n = Math.abs(n);
-  if (n < 1e6) return (n < 10000 ? Math.round(n / 50) * 50 : Math.round(n / 1000) * 1000).toLocaleString('en-US');
-  if (n >= 1e15) { const e = Math.floor(Math.log10(n)); return `${(n / 10 ** e).toFixed(1)} × 10<sup>${e}</sup>`; }
-  const [d, w] = [[1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million']].find(([d]) => n >= d);
-  return `${(n / d).toFixed(n / d < 10 ? 1 : 0)} ${w}`;
 }
 
 // When this sheet's history parted from Terra's, and how far ahead or behind it runs.

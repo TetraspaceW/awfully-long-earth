@@ -118,10 +118,19 @@ export function podYears(u) {
   return a * POD_STEP <= POD_KNEE ? a * POD_STEP : POD_KNEE * Math.exp(Math.min(690, POD_SWING * a - 1));
 }
 
-// Divergence coordinate of a place: 0 over Terra's area.
+// Divergence coordinate of a place: 0 over Terra's area. Memoised: the era
+// shift and the sapient lineage both start from it.
+const podMemo = new Map();
 function podCoord(seed, gx, gy, Y) {
-  const tx = clamp(gx, 0, 1), ty = clamp(gy, 0, 1);
-  return podField(seed, gx, gy, Y, tx, ty, terraDistance(gx, gy));
+  const key = `${seed}|${gx}|${gy}|${Y}`;
+  let v = podMemo.get(key);
+  if (v === undefined) {
+    const tx = clamp(gx, 0, 1), ty = clamp(gy, 0, 1);
+    v = podField(seed, gx, gy, Y, tx, ty, terraDistance(gx, gy));
+    if (podMemo.size > 200000) podMemo.clear();
+    podMemo.set(key, v);
+  }
+  return v;
 }
 
 // How long ago this place's history parted from Terra's.

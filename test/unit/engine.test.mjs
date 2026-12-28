@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { BigEarth } from '../../src/engine.js';
 import { World } from '../../src/world/world.js';
 import { SAVE_VERSION } from '../../src/world/world.js';
-import { registerMapMode, mapModes } from '../../src/render.js';
+import { registerMapMode, mapModes, surveyRgb } from '../../src/render.js';
 import { W, H } from '../../src/core/frame.js';
 
 const earth = BigEarth.create({ seed: 99, ring: [[1, 0]] });
@@ -93,4 +93,54 @@ test('generated states and peoples record their home sheet', () => {
   for (const r of [...earth.world.polities.values(), ...earth.world.cultures.values()]) {
     if (r.home != null) assert.match(r.home, /^-?\d+,-?\d+$/);
   }
+});
+
+test('the survey describes any sheet without generating it', () => {
+  const far = BigEarth.create({ seed: 20000, ring: [] });
+  const terra = far.survey(0, 0);
+  assert.equal(terra.dT, 0);
+  assert.equal(terra.shift, 0);
+  assert.equal(terra.lineage.id, 'human');
+  assert.ok(terra.sapient && terra.tech > 9 && !terra.federation);
+  // far out, for this seed: a world of fish people in an interworld federation,
+  // a Venusian world where nothing can become sapient, and one whose lineage
+  // has not become sapient yet
+  const fish = far.survey(-333, 170);
+  assert.equal(fish.lineage.id, 'fish');
+  assert.ok(fish.sapient && fish.federation);
+  const venus = far.survey(700, -300);
+  assert.equal(venus.climate, 'Runaway greenhouse (Venusian)');
+  assert.ok(!venus.lineage && !venus.sapient && venus.tech === 0);
+  const early = far.survey(1000, 1000);
+  assert.ok(early.lineage && !early.sapient);
+  // it agrees with the engine's other queries, and generates nothing
+  assert.equal(venus.dT, far.climate(700, -300).dT);
+  assert.equal(fish.shift, far.drift(-333, 170));
+  assert.equal(fish.pod, far.divergence(-333, 170));
+  assert.equal(far.world.tiles.size, 2, 'only Terra\'s own record');
+  // every map mode can colour it; modes without a survey colour show the climate
+  for (const m of mapModes()) {
+    const rgb = surveyRgb(m.id, fish);
+    assert.equal(rgb.length, 3);
+    assert.ok(rgb.every((v) => v >= 0 && v <= 255));
+  }
+  assert.deepEqual(surveyRgb('test-owned', venus), surveyRgb('terrain', venus));
+});
+
+test('an expedition reveals a sheet anywhere, and its neighbours can follow', () => {
+  const far = BigEarth.create({ seed: 20000, ring: [] });
+  const seen = [];
+  far.on('reveal', (e) => seen.push(e));
+  assert.equal(far.canReveal(-333, 170), false, 'not next to anything revealed');
+  assert.equal(far.reveal(-333, 170), null);
+  assert.ok(far.expedition(-333, 170));
+  assert.equal(far.expedition(-333, 170), null, 'cannot reveal twice');
+  assert.equal(seen.length, 1);
+  assert.ok(seen[0].expedition && seen[0].x === -333 && seen[0].y === 170);
+  // the world it finds is the one the survey promised
+  assert.equal(far.lineage(-333, 170).id, far.survey(-333, 170).lineage.id);
+  assert.ok(far.canReveal(-332, 170) && far.canReveal(-333, 169));
+  assert.ok(far.reveal(-332, 170));
+  const back = BigEarth.load(far.save());
+  assert.ok(back.isRevealed(-333, 170) && back.isRevealed(-332, 170));
 });

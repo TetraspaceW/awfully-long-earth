@@ -24,10 +24,11 @@ export function createModeBar(app) {
 export function legendHtml(mode) {
   const l = mode?.legend;
   if (!l) return '';
+  const survey = l.survey ? `<small class="survey">${esc(l.survey)}</small>` : '';
   if (l.kind === 'ramp') {
-    return `<span>${esc(l.title)}</span><span class="rampbar" style="background:linear-gradient(90deg,${[0, 0.2, 0.4, 0.6, 0.8, 1].map(rampCss).join(',')})"></span><span class="ends"><small>${esc(l.from)}</small><small>${esc(l.to)}</small></span>`;
+    return `<span>${esc(l.title)}</span><span class="rampbar" style="background:linear-gradient(90deg,${[0, 0.2, 0.4, 0.6, 0.8, 1].map(rampCss).join(',')})"></span><span class="ends"><small>${esc(l.from)}</small><small>${esc(l.to)}</small></span>${survey}`;
   }
-  return `<span>${esc(l.text)}</span>`;
+  return `<span>${esc(l.text)}</span>${survey}`;
 }
 
 export function createLegend(app) {

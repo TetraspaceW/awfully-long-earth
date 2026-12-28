@@ -10,8 +10,13 @@
 //                             lower neighbour's (and is non-zero) get a dark edge
 //   legend                    { kind: 'text', text } or { kind: 'ramp', title, from, to }
 // `cell` is { world, snap, r (province id), biome, Y, focus }.
+//
+// A mode can also say how unrevealed worlds look, from the engine's survey of
+// the macro layer (BigEarth#survey): survey(info) -> rgb, with legend.survey
+// saying what the colour means. Modes without one show the climate.
 
 import { H, W } from './core/frame.js';
+import { hashN } from './core/random.js';
 import { BIOME, HAB, cellBiome, cellTemp, seaState } from './geo/index.js';
 import { density } from './world/stats.js';
 import { cultureSpecies } from './species.js';
@@ -96,11 +101,13 @@ export function clearColorCache(world) { if (world) caches.delete(world); }
 // ones with registerMapMode(); a game can add its own (territory, supply,
 // fog of war...) without touching the rasteriser.
 //
-// A mode is { id, label, legend, paint?, border? }:
+// A mode is { id, label, legend, paint?, border?, survey? }:
 //   paint(rgb, cell) -> rgb   tint a land cell that belongs to a province
 //   border(cell) -> value     cells whose value differs from their right or
 //                             lower neighbour's (and is non-zero) get a dark edge
-//   legend                    { kind: 'text', text } or { kind: 'ramp', title, from, to }
+//   survey(info) -> rgb       colour an unrevealed world from BigEarth#survey
+//   legend                    { kind: 'text', text } or { kind: 'ramp', title, from, to },
+//                             plus survey: what the survey colours mean
 // `cell` is { world, snap, r (province id), biome, Y, focus }.
 
 
@@ -114,9 +121,45 @@ export function registerMapMode(mode) {
 export function getMapMode(id) { return modes.get(id); }
 export function mapModes() { return [...modes.values()]; }
 
+// Unrevealed worlds, from the engine's survey of the macro layer.
+
+// A world seen from afar, by its mean warming against Terra: snowball white,
+// glacial blues, Earthlike sea and land, hothouse olive, steaming greenhouse
+// greys, then Venusian rust darkening with the heat.
+const CLIMATE_RGB = [
+  [-60, [240, 244, 248]], [-35, [214, 226, 236]], [-18, [168, 190, 208]], [-7, [104, 140, 158]],
+  [0, [58, 104, 118]], [6, [66, 116, 98]], [16, [100, 132, 80]], [30, [146, 138, 84]],
+  [60, [160, 150, 124]], [119.9, [148, 140, 128]], [120, [168, 100, 62]], [300, [134, 62, 40]],
+  [500, [98, 40, 32]],
+];
+export function climateRgb(dT) {
+  const pts = CLIMATE_RGB;
+  if (dT <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) {
+    if (dT < pts[i][0]) return mix(pts[i - 1][1], pts[i][1], (dT - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]));
+  }
+  return pts[pts.length - 1][1];
+}
+
+// A lineage's colour, as in the Species mode; darker while not yet sapient.
+function lineageRgb(info) {
+  const l = info.lineage;
+  if (!l) return mix(climateRgb(info.dT), [40, 40, 44], 0.55);
+  if (!info.sapient) return hsl(l.hue, 28, 30);
+  return l.id === 'human' ? [120, 130, 150] : hsl(l.hue, 70, 52);
+}
+const quiet = (info) => mix(climateRgb(info.dT), [70, 74, 80], info.sapient ? 0.45 : 0.7);
+const fedRgb = (id) => hsl(hashN(id) % 360, 62, 56);
+
+/** The colour of an unrevealed world in a map mode, from BigEarth#survey(x, y). */
+export function surveyRgb(modeId, info) {
+  const mode = getMapMode(modeId);
+  return mode && mode.survey ? mode.survey(info) : climateRgb(info.dT);
+}
+
 registerMapMode({
   id: 'political', label: 'States',
-  legend: { kind: 'text', text: 'States; grey land is stateless' },
+  legend: { kind: 'text', text: 'States; grey land is stateless', survey: 'Unrevealed worlds: interworld federations in colour' },
   paint(rgb, { world, snap, r }) {
     const o = snap.owner[r];
     if (o) rgb = mix(rgb, polityRgb(world, o), 0.78);
@@ -124,47 +167,53 @@ registerMapMode({
     return rgb;
   },
   border: (snap, r) => snap.owner[r],
+  survey: (info) => (info.federation ? fedRgb(info.federation) : quiet(info)),
 });
 
 registerMapMode({
   id: 'culture', label: 'Peoples',
-  legend: { kind: 'text', text: 'Language families; related peoples share hues' },
+  legend: { kind: 'text', text: 'Language families; related peoples share hues', survey: 'Unrevealed worlds: who their peoples are' },
   paint(rgb, { world, snap, r }) {
     const c = snap.culture[r];
     return c ? mix(rgb, cultureRgb(world, c), 0.8) : mix(rgb, GREY, 0.3);
   },
   border: (snap, r) => snap.culture[r],
+  survey: lineageRgb,
 });
 
 registerMapMode({
   id: 'species', label: 'Species',
-  legend: { kind: 'text', text: 'Sapient species; humans in slate' },
+  legend: { kind: 'text', text: 'Sapient species; humans in slate', survey: 'Unrevealed worlds: dark where none is sapient yet' },
   paint(rgb, { world, snap, r }) {
     const c = snap.culture[r];
     return c ? mix(rgb, speciesRgb(world, c), 0.85) : mix(rgb, GREY, 0.3);
   },
+  survey: lineageRgb,
 });
 
 registerMapMode({
   id: 'tech', label: 'Technology',
-  legend: { kind: 'ramp', title: 'Technology', from: 'Foragers', to: 'Information age' },
+  legend: { kind: 'ramp', title: 'Technology', from: 'Foragers', to: 'Information age', survey: 'Unrevealed worlds: what their era allows' },
   paint(rgb, { snap, r }) {
     return snap.culture[r] ? mix(rgb, ramp(snap.tech[r] / 11), 0.85) : mix(rgb, GREY, 0.3);
   },
+  survey: (info) => (info.sapient ? ramp(info.tech / 11) : quiet(info)),
 });
 
 registerMapMode({
   id: 'density', label: 'Density',
-  legend: { kind: 'ramp', title: 'People per cell', from: 'Sparse', to: 'Dense' },
+  legend: { kind: 'ramp', title: 'People per cell', from: 'Sparse', to: 'Dense', survey: 'Unrevealed worlds: what their era can feed' },
   paint(rgb, { snap, r, biome }) {
     const dd = snap.culture[r] ? Math.log10(1 + 1000 * density(snap.tech[r]) * HAB[biome]) / 3 : 0;
     return mix(rgb, ramp(dd), 0.85);
   },
+  survey: (info) => (info.sapient ? ramp(Math.log10(1 + 500 * density(info.tech)) / 3) : quiet(info)),
 });
 
 registerMapMode({
   id: 'terrain', label: 'Terrain',
-  legend: { kind: 'text', text: 'Climate and terrain at this date' },
+  legend: { kind: 'text', text: 'Climate and terrain at this date', survey: 'Unrevealed worlds: their climate' },
+  survey: (info) => climateRgb(info.dT),
 });
 
 // A selected nation stands out; everything else, sea included, fades towards

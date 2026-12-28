@@ -24,7 +24,7 @@ DOM outside `src/ui`.
 | `history/` | Sheet generation. Private: `kernel.js` (`SheetRun`), `chronicle.js`, the systems in `nature.js` and `politics.js`, `forward.js`, `naming.js` | `index.js` | core, geo, macro, species, world, names |
 | `terra.js` | Writes Terra's 1–2000 CE record into a World | itself | core, geo, world, names, data |
 | `profile.js` | A state's profile: government, peoples, species, backstory | itself | core, macro, species, world, history, names |
-| `render.js` | Headless rasteriser, map-mode registry, palette | itself | core, geo, world, species |
+| `render.js` | Headless rasteriser, map-mode registry, palette, colours of unrevealed worlds | itself | core, geo, world, species |
 | `engine.js` | `BigEarth`: reveal, query, render, save, events | itself | all of the above |
 | `index.js` | The package's public API | itself | core, engine, render, world |
 | `ui/` | The explorer | `main.js` | core, engine, render |
@@ -131,6 +131,8 @@ earth.on('reveal', ({ x, y, tile }) => console.log('revealed', earth.sheetName(x
 
 earth.canReveal(2, 0);            // touches a revealed sheet?
 earth.reveal(2, 0);               // generate its present (and 1000-2000 CE backstory)
+earth.expedition(-333, 170);      // the same for a sheet anywhere, adjacent or not
+earth.survey(700, -300);          // climate, lineage, era, federation: no generation
 earth.cell(2, 0, 120, 60);        // biome, temperature, province, owner, people, tech, pop, gdp
 earth.province(2, 0, 17);         // one province and its state
 earth.players(2000, null, 10);    // leading powers (blocs count as one)
@@ -143,8 +145,10 @@ const json = earth.save();        // BigEarth.load(json)
 ### Extension points
 
 - **Map modes** (`render.js`): `registerMapMode({ id, label, legend,
-  paint(rgb, cell), border(snap, r) })`. Registered modes appear in the
+  paint(rgb, cell), border(snap, r), survey(info) })`. Registered modes appear in the
   explorer's mode bar automatically, and `earth.raster(x, y, id)` draws them.
+  `survey` colours unrevealed worlds from `earth.survey(x, y)` (`surveyRgb`);
+  without it they show their climate.
 - **History systems**: insert your own into the forward pipeline (above);
   e.g. `{ name: 'player-orders', step(run, { Y }, rng) { … run.snap.owner[r] = … } }`.
 - **Events**: `BigEarth` is an `Emitter` (`reveal`, `load`, `*`).
@@ -161,7 +165,11 @@ object (`ui/app.js`: state, DOM helpers and an event bus with `draw`,
 `panel`, `mode`, `invalidate`, `toast`, `world`) and never import each other:
 `map.js` (camera, drawing, tooltip, input), `panel.js` (the selected sheet
 and the state profile card), `controls.js` (mode bar and legend from the
-map-mode registry, toasts, the save dialog, browser storage). Markup is
+map-mode registry, toasts, the save dialog, browser storage). Under the
+revealed sheets `map.js` draws the survey layer (`survey.js`): the plane
+sampled through `earth.survey` in chunks at a level of detail that follows the
+zoom, surveyed a few chunks a frame (a coarse overview first) and cached, so the
+map can show tens of thousands of unrevealed sheets. Markup is
 `ui/app.html` and styles `ui/styles.css`; `npm run build` bundles everything
 into `dist/index.html`.
 

@@ -12,6 +12,15 @@ You start with Terra and its four neighbours. Click a `+` sheet next to a reveal
 **reveal** it. Each new sheet is filled in from its **boundary conditions**, meaning the
 revealed sheets around it.
 
+Zoom out and the map keeps going. Unrevealed worlds are drawn from Big Earth's
+large-scale patterns, which need nothing generated: their climates, who lives
+there and what era they are in. A hundred sheets out, some worlds have boiled
+into Venusian hothouses or frozen over. A few hundred out, other hominids take
+over from humans. A thousand out, other branches of life have become sapient,
+many worlds have no one sapient yet, and a few run millennia ahead of Terra in
+interworld federations. Click any world, however far, and **send an
+expedition** to reveal it.
+
 There is no time control: Big Earth exists only in its present. Other eras show up
 only as distance from Terra: the further out a sheet is, the further its
 development can run ahead of or behind Terra's timeline. Each sheet's present is
@@ -42,6 +51,8 @@ import { BigEarth } from './src/index.js';
 const earth = BigEarth.create({ seed: 20000 });
 earth.on('reveal', ({ x, y }) => console.log(`revealed ${earth.sheetName(x, y)}`));
 earth.reveal(2, 0);
+earth.expedition(-333, 170); // reveal a sheet anywhere, next to revealed ones or not
+earth.survey(700, -300);     // what is out there (climate, lineage, era), generating nothing
 earth.cell(2, 0, 120, 60);   // what is at a cell: terrain, province, owner, people, technology
 earth.players(2000);         // leading powers
 ```
@@ -53,7 +64,17 @@ generation works and the extension points (map modes, events, saved game data).
 
 - **Click a `+` sheet** to reveal it. The panel's compass buttons reveal the selected
   sheet's north, west, east and south neighbours, or take you to them.
-- **Map buttons**: **Terra** recentres on Earth; **All** fits every revealed sheet.
+- **Zoom out** (scroll, or **Far out**) to see Big Earth beyond the revealed sheets,
+  as far as tens of thousands of sheets across the screen. Every map mode has a colour for
+  unrevealed worlds: federations for states, lineages for peoples and species,
+  their era's technology, and their climate for terrain. Hover over a world to see
+  what is there; revealed sheets show as outlined specks.
+- **Send an expedition**: click any unrevealed world and the panel describes it
+  and offers an expedition, which reveals it on its own and takes you there. With
+  no revealed neighbours, it is shaped by the macro layer alone (see **Order
+  independence**). Its neighbours can then be revealed as usual.
+- **Map buttons**: **Terra** recentres on Earth; **All** fits every revealed sheet;
+  **Far out** zooms out to a few thousand sheets across.
 - **Map modes**: states, peoples (language families, where related peoples share
   hues), species, technology, population density, and terrain.
 - **Panel**: the leading powers on the sheet and across all revealed Big Earth

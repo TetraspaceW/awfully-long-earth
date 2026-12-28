@@ -6,21 +6,23 @@
 //   const earth = BigEarth.create({ seed: 20000 });
 //   earth.on('reveal', ({ x, y }) => ...);
 //   if (earth.canReveal(2, 0)) earth.reveal(2, 0);
+//   earth.expedition(-333, 170);        // reveal a sheet anywhere, adjacent or not
+//   earth.survey(700, -300);            // what is out there, without generating it
 //   earth.cell(1, 0, 120, 60);          // what is at a cell, in 2000 CE
 //   earth.players(2000);                // leading powers
 //   const save = earth.save();          // JSON string; BigEarth.load(save)
 //
-// Events: 'reveal' { x, y, tile }, 'load' { world }, '*' (everything).
+// Events: 'reveal' { x, y, tile, expedition? }, 'load' { world }, '*' (everything).
 
 import { Emitter } from './core/util.js';
-import { W, neighbourPos, posKey, PRESENT, PRESENT_LAYER, eraName } from './core/frame.js';
+import { W, neighbourPos, posKey, PRESENT, PRESENT_LAYER, eraName, techCap } from './core/frame.js';
 import { World } from './world/world.js';
 import { tileStateAt, players, worldPowers, peoplesOn, regionFigures } from './world/stats.js';
 import { buildTerra } from './terra.js';
 import { canGenerate, generateTile, regionName, FORWARD_SYSTEMS } from './history/index.js';
 import { nationProfile } from './profile.js';
 import { BIOME, BIOME_NAMES, cellBiome, cellTemp, seaState, climateName, SEA_STATES } from './geo/index.js';
-import { divergence, eraShift, federationAt } from './macro.js';
+import { development, divergence, eraShift, federationAt, FED_ERA } from './macro.js';
 import { cultureSpecies, habitatName, lineageAt, refreshSpecies, speciesInfo } from './species.js';
 import { rasterTile } from './render.js';
 
@@ -80,6 +82,19 @@ export class BigEarth extends Emitter {
     if (!this.canReveal(x, y)) return null;
     const tile = generateTile(this.world, x, y, { systems: this.systems });
     this.emit('reveal', { x, y, tile });
+    return tile;
+  }
+
+  /**
+   * Reveal sheet (x, y) wherever it is, next to revealed sheets or not. With no
+   * revealed neighbours to take boundary conditions from, it is shaped by the
+   * macro layer alone, which is all order independence promises anyway; its
+   * own neighbours can then be revealed as usual. Null if already revealed.
+   */
+  expedition(x, y) {
+    if (this.isRevealed(x, y)) return null;
+    const tile = generateTile(this.world, x, y, { systems: this.systems });
+    this.emit('reveal', { x, y, tile, expedition: true });
     return tile;
   }
 
@@ -196,6 +211,42 @@ export class BigEarth extends Emitter {
     return { ...sp, notYet: Y + this.drift(x, y, Y) < -300000 };
   }
   federation(gx, gy, Y = this.year) { return federationAt(this.seed, gx, gy, Y); }
+
+  /**
+   * What Big Earth's large-scale patterns say about sheet (x, y), revealed or
+   * not, at its centre. Nothing is generated (no geography, no history), so it
+   * is cheap enough, tens of microseconds, to map thousands of unrevealed worlds.
+   * A revealed sheet agrees with it in the large: its climate, the lineage most
+   * of its peoples belong to, its era and its federations.
+   * @returns {{x: number, y: number, dT: number, climate: string, shift: number,
+   *   pod: number, sapient: boolean, tech: number,
+   *   lineage: {id: string, name: string, plural: string, hue: number} | null,
+   *   federation: string | null}}
+   *   dT: mean warming against Terra; shift: years ahead (+) or behind (-) Terra;
+   *   pod: years since its history parted from Terra's; lineage: the one that
+   *   becomes sapient here (null on snowball and Venusian worlds); sapient: whether
+   *   it has by 2000 CE; tech: the technology its era supports (0 if not sapient);
+   *   federation: id of the interworld federation holding the sheet's centre
+   */
+  survey(x, y) {
+    const gx = x + 0.5, gy = y + 0.5, Y = this.year;
+    const dT = this.world.atlas.climateAt(gx, gy);
+    const lin = lineageAt(this.seed, gx, gy);
+    const shift = eraShift(this.seed, gx, gy, Y);
+    const E = Y + shift;
+    const habitable = dT > -35 && dT < 120;
+    const sapient = habitable && E >= -300000;
+    let lineage = null;
+    if (habitable) {
+      const sp = speciesInfo(lin.species, lin.pod, lin.variant);
+      lineage = { id: sp.id, name: sp.name, plural: sp.plural, hue: sp.hue };
+    }
+    return {
+      x, y, dT, climate: climateName(dT), shift, pod: lin.pod, sapient, lineage,
+      tech: sapient ? techCap(E) * development(this.seed, gx, gy, Y) : 0,
+      federation: sapient && E >= FED_ERA ? (federationAt(this.seed, gx, gy, Y)?.id ?? null) : null,
+    };
+  }
 
   /** RGBA pixels of a sheet in a map mode (see render.js), or null if unrevealed. */
   raster(x, y, mode = 'political', { Y = this.year, focus = 0, out } = {}) {
