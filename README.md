@@ -70,8 +70,10 @@ generation works and the extension points (map modes, events, saved game data).
 - **Zoom out** (scroll, or **Far out**) to see Big Earth beyond the revealed sheets,
   as far as tens of thousands of sheets across the screen. Every map mode has a colour for
   unrevealed worlds: federations for states, lineages for peoples and species,
-  their era's technology, and their climate for terrain. The Gap (black) and small
-  airless worlds (pink) look the same in every mode. Hover over a world to see
+  their era's technology, and their climate for terrain, where worlds under other
+  physics can show stranger colours: tar-black carbon, glowing blue seas, crystal,
+  plants of other colours. The Gap (black) and small airless worlds (pink) look the
+  same in every mode. Hover over a world to see
   what is there; revealed sheets show as outlined specks.
 - **Send an expedition**: click any unrevealed world and the panel describes it
   and offers an expedition, which reveals it on its own and takes you there. With
@@ -306,13 +308,14 @@ and some universes at every stage can still hold life:
 
 | Divergence | What can differ |
 |---|---|
-| Over 13.8 billion years (the Big Bang), spreading fully by 138 billion | The constants of nature, by a percent or so. Chemistry works as on Terra, but stars burn a little hotter or cooler (up to 18 °C either way), and shifts this small can make the resonance by which stars make carbon miss. One universe in four has **stars that make no carbon**: its planets have seas and air, but nothing lives. One in five has **stars that make no oxygen**, so no water: dry graphite and carbide worlds, lifeless |
-| Over 1.38 trillion years, spreading fully by 138 trillion | Another vacuum: the same kinds of particles and forces in quite different strengths, the fine-tuning literature's universes. **No weak force**, yet stars (small and dim) and life. Dark energy so strong that **no galaxy or star formed**: empty space. Dark energy negative, so the universe is **falling back together** and its sky is a furnace. A strong force a few percent stronger, so **the Big Bang burned the hydrogen** and there is no water; or weaker, so **no star ever lit**. Gravity so strong that **the stars burned out** long ago, leaving worlds frozen in the dark |
-| Over 100 quadrillion years, spreading fully by 100 quintillion | Other laws altogether: **other numbers of dimensions**, in which no orbit or atom is stable, or **no atoms**, the proton decaying away. Empty space |
+| Over 13.8 billion years (the Big Bang), spreading fully by 138 billion | The constants of nature, by a percent or so. Chemistry works as on Terra, but stars burn a little hotter or cooler (up to 18 °C either way), and shifts this small can make the resonance by which stars make carbon miss. One universe in four has **stars that make no carbon**: its planets have seas and air, but nothing lives. One in five has **stars that make no oxygen**, so no water: carbon worlds of graphite and diamond, with tar in their basins, lifeless. Where life arises under a universe's own starlight, its plants can be **purple, red, blue, gold or black**, their pigment tuned to that light as Terra's chlorophyll is to the Sun's |
+| Over 1.38 trillion years, spreading fully by 138 trillion | Another vacuum: the same kinds of particles and forces in quite different strengths, the fine-tuning literature's universes. **No weak force**, yet stars (small and dim) and life, its plants often dark to catch their feeble light. A weak force far stronger, so **everything is radioactive** and seas glow blue with Cherenkov light. Dark energy so strong that **no galaxy or star formed**: empty space. Dark energy negative, so the universe is **falling back together** and its sky is a furnace, hot enough on some worlds that the rock glows red through a cracked crust. A strong force a few percent stronger, so **the Big Bang burned the hydrogen** and there is no water; or weaker, so **no star ever lit**. Gravity so strong that **the stars burned out** long ago, leaving worlds frozen in the dark |
+| Over 100 quadrillion years, spreading fully by 100 quintillion | Other laws altogether: **other numbers of dimensions**, in which no orbit or atom is stable, or **no atoms**, the proton decaying away: empty space. Or **space with a grain**, a lattice that everything grows along: crystal worlds of hexagonal facets and terraces, in colours Terra's light has no names for |
 
 Like planets, these blend into the neighbouring worlds near the edges: empty
 space opens out of the Gap or its neighbours' seas, and dry or lifeless rock
-gives way to green land along a ragged line. The stages' spacing is a choice,
+gives way to green land along a ragged line, as purple plants give way to
+green. The stages' spacing is a choice,
 made so they spread across the plane: universes with constants of their own
 start about a thousand sheets out, other vacua a few thousand, other laws about
 ten thousand. A quarter of worlds 3,000 sheets out are past the Big Bang, and

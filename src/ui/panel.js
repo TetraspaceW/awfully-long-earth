@@ -163,6 +163,10 @@ function speciesNote(app, x, y) {
 
 // When this sheet's history parted from Terra's, and how far ahead or behind it runs.
 // A world nothing could live on has no timeline to run ahead or behind on.
+// Whether this world's history runs so far behind Terra's that nothing here
+// is sapient yet (300,000 years: about when Terra's humans arose).
+const notYetSapient = (app, x, y) => app.Y + app.engine.drift(x, y, app.Y) < -300000;
+
 function driftNote(app, x, y) {
   const shift = app.engine.drift(x, y, app.Y);
   const lifeless = !app.engine.canLive(x, y);
@@ -171,7 +175,7 @@ function driftNote(app, x, y) {
   // 13.8 billion years: the age of Terra's universe (physics.js)
   const when = pod > 13.8e9 ? ' (before Terra\'s universe began)' : pod > 4.5e9 ? ' (before Terra itself formed)' : '';
   if (lifeless) return `<p class="drift">Its history parted from Terra's about ${spanYears(pod)} years ago${when}.</p>`;
-  const own = app.Y + shift < -300000 ? ' No sapient species has arisen here yet.' : '';
+  const own = notYetSapient(app, x, y) ? ' No sapient species has arisen here yet.' : '';
   return `<p class="drift">Its history parted from Terra's about ${spanYears(pod)} years ago${when}, and it runs about ${spanYears(shift)} years ${shift > 0 ? 'ahead of' : 'behind'} Terra.${own}</p>`;
 }
 
@@ -190,7 +194,11 @@ export function powersHere(app, x, y) {
   const { engine } = app;
   const only = new Set([engine.key(x, y)]);
   const list = engine.players(app.Y, only, 8);
-  if (!list.length) return '<section><h3>Powers in this world</h3><p class="note">No states here: bands, villages and chiefdoms.</p></section>';
+  if (!list.length) {
+    const note = !engine.canLive(x, y) || !engine.sheet(x, y).regions.length ? 'No one lives here.'
+      : notYetSapient(app, x, y) ? 'No one lives here yet.' : 'No states here: bands, villages and chiefdoms.';
+    return `<section><h3>Powers in this world</h3><p class="note">${note}</p></section>`;
+  }
   const geoNote = engine.sheet(x, y).earth && app.Y === 2000 ? ' · Natural Earth figures' : ' · modelled';
   return `<section><h3>Powers in this world</h3>${powerList(app, list, true)}
     <p class="fine">Population · economy (present-day dollars)${geoNote}. Tap a state here or on the map for its profile.</p>

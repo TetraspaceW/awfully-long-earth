@@ -17,8 +17,10 @@
 // matched to Terra's spectrum), so version-2 saves are not loaded.
 // Version 4: other physics past the Big Bang changes far worlds' geography, so
 // version-3 saves are not loaded.
+// Version 5: new universes (glowing seas, crystal worlds) take some far worlds'
+// places, and crystal worlds grow faceted land, so version-4 saves are not loaded.
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 // MIGRATIONS[v] turns a version-v save object into a version-(v+1) one.
 const MIGRATIONS = {};

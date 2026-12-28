@@ -15,9 +15,10 @@
 // the macro layer (BigEarth#survey): survey(info) -> rgb, with legend.survey
 // saying what the colour means. Modes without one show the climate.
 
-import { H, W } from './core/frame.js';
-import { hashN } from './core/random.js';
-import { BIOME, HAB, SURFACE, cellBiome, cellTemp, seaState } from './geo/index.js';
+import { H, W, globalX, globalY } from './core/frame.js';
+import { fbm, hashN } from './core/random.js';
+import { hexAt } from './core/util.js';
+import { BIOME, HAB, LATTICE_HEX, LOOK, SURFACE, cellBiome, cellTemp, seaState } from './geo/index.js';
 import { density } from './world/stats.js';
 import { cultureSpecies } from './species.js';
 
@@ -33,6 +34,70 @@ export const BIOME_RGB = [
 // an airless world's rust
 const DRY_RGB = [188, 158, 108];
 const dry = (geo, k) => geo.surface && geo.surface[k] === SURFACE.DRY;
+
+// Strange looks under other physics (physics.js, geo LOOK).
+// Plants in other colours: a vegetated biome's shade, recoloured along a ramp
+// from shadow to highlight in the pigment's colour.
+const PIGMENT_RGB = {
+  [LOOK.purple]: [[58, 24, 78], [178, 120, 206]],
+  [LOOK.black]: [[8, 6, 14], [58, 40, 70]],
+  [LOOK.red]: [[86, 18, 22], [214, 96, 70]],
+  [LOOK.blue]: [[18, 54, 104], [104, 164, 222]],
+  [LOOK.gold]: [[112, 84, 16], [232, 200, 92]],
+};
+const VEGETATION = new Set([BIOME.TAIGA, BIOME.STEPPE, BIOME.TEMPERATE, BIOME.SAVANNA, BIOME.TROPICAL, BIOME.FERTILE, BIOME.HOTHOUSE]);
+function pigment(rgb, [dark, light]) {
+  const lum = (0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2]) / 255;
+  return mix(dark, light, Math.max(0, Math.min(1, (lum - 0.2) / 0.5)));
+}
+// global cell coordinates of cell k, so patterns run on across sheet edges
+const gxy = (geo, k) => [globalX(geo.x, k % W), globalY(geo.y, (k / W) | 0)];
+const unit = (...k) => hashN(...k) / 4294967296;
+// noise in [-1, 1] over global cells, the same on every seed
+const swirl = (X, Y, scale, salt) => fbm(salt, X, Y, scale, Infinity, 3);
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+// A carbon world: silvery graphite, shaded by height, with diamonds glinting
+// in every colour along veins.
+function graphiteRgb(geo, k) {
+  const [X, Y] = gxy(geo, k);
+  const vein = swirl(X, Y, 20, 7101);
+  const h = unit(X, Y, 'diamond');
+  if (vein > 0.25 && h < 0.08 * (vein - 0.25)) return hsl(hashN(X, Y, 'fire') % 360, 90, 82);
+  const grey = 72 + 50 * clamp01(geo.elev[k] * 1.5) + 14 * swirl(X, Y, 6, 7102);
+  return [grey, grey, grey + 8];
+}
+// Its basins: tar, with the rainbow sheen of a thin oily film.
+function tarRgb(geo, k) {
+  const [X, Y] = gxy(geo, k);
+  const rgb = mix([46, 34, 28], [14, 10, 8], Math.min(1, -geo.elev[k] / 0.3));
+  const n = swirl(X, Y, 28, 7103);
+  const film = clamp01(1 - Math.abs(n - 0.2) * 6);
+  return film ? mix(rgb, hsl((n * 900 + 180) % 360, 70, 45), 0.45 * film) : rgb;
+}
+// Radioactive seas, glowing with Cherenkov light: brightest in the shallows.
+function glowRgb(geo, k, depth) {
+  const [X, Y] = gxy(geo, k);
+  const shimmer = 1 + 0.14 * swirl(X, Y, 10, 7104);
+  return mix([110, 255, 240], [24, 130, 190], depth).map((v) => v * shimmer);
+}
+// A crystal world's land: hexagonal facets in colours Terra's light has no
+// names for, terraced, with dark seams between facets.
+function facetRgb(geo, k) {
+  const [X, Y] = gxy(geo, k);
+  const [cx, cy, q, r] = hexAt(X, Y, LATTICE_HEX);
+  const rgb = hsl(hashN(q, r, 'facet') % 360, 55, 58 + Math.min(24, geo.elev[k] * 60));
+  return Math.hypot(X - cx, Y - cy) > 0.8 * LATTICE_HEX ? mix(rgb, [34, 30, 52], 0.55) : rgb;
+}
+// Rock glows visibly from about 525 °C (the Draper point): a darkening crust
+// split by glowing cracks, red, then orange, that widen as it heats.
+function hot(rgb, T, geo, k) {
+  if (T <= 525) return rgb;
+  const [X, Y] = gxy(geo, k);
+  const t = clamp01((T - 525) / 450);
+  const crack = clamp01(1 - Math.abs(swirl(X, Y, 18, 7105)) / (0.04 + 0.4 * t)) * clamp01((T - 525) / 60);
+  const crust = mix(rgb, [46, 24, 22], 0.5 * clamp01((T - 525) / 60) + 0.3 * t);
+  return mix(crust, mix([190, 30, 16], [255, 190, 70], t), Math.max(crack, 0.2 * t));
+}
 
 export const GREY = [150, 150, 145];
 export const UNKNOWN = [128, 128, 128];
@@ -131,12 +196,13 @@ export function mapModes() { return [...modes.values()]; }
 
 // A world seen from afar, by its mean warming against Terra: snowball white,
 // glacial blues, Earthlike sea and land, hothouse olive, steaming greenhouse
-// greys, then Venusian rust darkening with the heat.
+// greys, then Venusian rust darkening with the heat, until past 525 °C (only in
+// a collapsing universe) the rock glows red, then orange.
 const CLIMATE_RGB = [
   [-60, [240, 244, 248]], [-35, [214, 226, 236]], [-18, [168, 190, 208]], [-7, [104, 140, 158]],
   [0, [58, 104, 118]], [6, [66, 116, 98]], [16, [100, 132, 80]], [30, [146, 138, 84]],
   [60, [160, 150, 124]], [119.9, [148, 140, 128]], [120, [168, 100, 62]], [300, [134, 62, 40]],
-  [500, [98, 40, 32]],
+  [500, [98, 40, 32]], [525, [110, 42, 30]], [700, [196, 64, 30]], [900, [240, 130, 50]],
 ];
 export function climateRgb(dT) {
   const pts = CLIMATE_RGB;
@@ -158,12 +224,19 @@ const quiet = (info) => mix(climateRgb(info.dT), [70, 74, 80], info.sapient ? 0.
 const fedRgb = (id) => hsl(hashN(id) % 360, 62, 56);
 // A world's climate from afar. An ocean world is deeper blue, unless its sea is
 // frozen or boiling; one with no water is ochre rock; one where nothing lives
-// is greyed, its rock bare.
+// is greyed, its rock bare. Strange looks show too: plants in other colours,
+// a carbon world's graphite, glowing seas, a crystal world's facets.
+const PIGMENT_SURVEY = { purple: [150, 90, 180], black: [38, 38, 44], red: [190, 70, 60], blue: [80, 140, 210], gold: [214, 180, 70] };
 function climateOrSea(info) {
+  const look = info.look && info.look.id;
+  if (look === 'carbon') return [46, 42, 44];
+  if (look === 'radiant') return [70, 225, 210];
+  if (look === 'lattice') return hsl(hashN(info.x, info.y, 'facet') % 360, 60, 68);
   if (info.water === false) return [200, 168, 108];
   const rgb = info.planet === 'ocean' && info.dT > -18 && info.dT < 60
     ? mix(climateRgb(info.dT), [30, 62, 96], 0.55) : climateRgb(info.dT);
-  return info.life === false ? mix(rgb, [116, 118, 122], 0.55) : rgb;
+  if (info.life === false) return mix(rgb, [116, 118, 122], 0.55);
+  return PIGMENT_SURVEY[look] ? mix(rgb, PIGMENT_SURVEY[look], 0.6) : rgb;
 }
 
 // Worlds with nothing on them to map, the same in every mode: the Gap's open
@@ -234,7 +307,7 @@ registerMapMode({
 
 registerMapMode({
   id: 'terrain', label: 'Terrain',
-  legend: { kind: 'text', text: 'Climate and terrain at this date', survey: 'Unrevealed worlds: their climate; ocean worlds deeper blue, worlds with no water ochre, lifeless ones grey, small airless worlds pink, the Gap and empty space black' },
+  legend: { kind: 'text', text: 'Climate and terrain at this date', survey: 'Unrevealed worlds: their climate; ocean worlds deeper blue, worlds with no water ochre, lifeless ones grey, small airless worlds pink, the Gap and empty space black, and under other physics, stranger things' },
   survey: climateOrSea,
 });
 
@@ -250,11 +323,14 @@ export const FOCUS_FADE = [110, 112, 116], FOCUS_ALPHA = 0.6;
 // The bare terrain colour of cell k at year Y.
 export function terrainRgb(geo, k, Y, b = cellBiome(geo, k, Y)) {
   let rgb = BIOME_RGB[b];
+  const look = geo.look ? geo.look[k] : 0;
   if (b === BIOME.OCEAN) {
     const depth = Math.min(1, -geo.elev[k] / 0.4);
     const sea = seaState(geo, k, Y);
     if (sea === 'void') return spaceRgb(geo, k);
     if (sea === 'empty') return emptyRgb(geo, k);
+    if (sea === 'tar') return tarRgb(geo, k);
+    if (sea === 'glowing') return glowRgb(geo, k, depth);
     // a small world's lowlands: dust-filled basins that never held seas long;
     // where there never was water, dry ochre ones
     if (sea === 'basin') {
@@ -262,18 +338,25 @@ export function terrainRgb(geo, k, Y, b = cellBiome(geo, k, Y)) {
       return dry(geo, k) ? mix([162, 132, 90], [118, 92, 62], d) : mix([150, 92, 64], [110, 64, 48], d);
     }
     const T = cellTemp(geo, k, Y);
-    if (sea === 'dry') return mix([128, 84, 62], [84, 50, 40], depth);
+    if (sea === 'dry') return hot(mix([128, 84, 62], [84, 50, 40], depth), T, geo, k);
     rgb = mix([52, 92, 120], [20, 38, 60], depth);
     // pack ice thickens poleward of the freezing line; steam rises off hot seas
     if (T < -6) rgb = mix(rgb, mix([214, 226, 234], [176, 196, 212], depth), Math.min(1, (-6 - T) / 8));
     if (sea === 'steam') rgb = mix(rgb, [150, 146, 130], Math.min(1, (T - 60) / 50));
     return rgb;
   }
-  if (b === BIOME.BARREN && dry(geo, k)) rgb = DRY_RGB;
+  if (look === LOOK.lattice) return facetRgb(geo, k);
+  if (b === BIOME.BARREN && dry(geo, k)) {
+    if (look === LOOK.carbon) return graphiteRgb(geo, k);
+    rgb = DRY_RGB;
+  } else if (PIGMENT_RGB[look] && VEGETATION.has(b)) rgb = pigment(rgb, PIGMENT_RGB[look]);
   const shade = 1 + Math.min(0.25, geo.elev[k] * 0.3);
   rgb = rgb.map((v) => v * shade);
-  // scorched rock darkens and reddens as it heats towards Venus
-  if (b === BIOME.SCORCHED) rgb = mix(rgb, [96, 40, 30], Math.min(1, (cellTemp(geo, k, Y) - 48) / 350));
+  // scorched rock darkens and reddens as it heats towards Venus, then glows
+  if (b === BIOME.SCORCHED) {
+    const T = cellTemp(geo, k, Y);
+    rgb = hot(mix(rgb, [96, 40, 30], Math.min(1, (T - 48) / 350)), T, geo, k);
+  }
   return rgb;
 }
 

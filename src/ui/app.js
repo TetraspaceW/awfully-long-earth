@@ -33,6 +33,7 @@ export function surveyFacts(s) {
   const t = Math.round(s.dT);
   const out = [`${esc(s.climate)}, ${Math.abs(t) < 1 ? 'as warm as Terra' : `${t > 0 ? '+' : '−'}${Math.abs(t)} °C against Terra`}`, ...laws];
   if (s.planet === 'ocean') out.push('an ocean world');
+  if (s.look) out.push(esc(s.look.name));
   const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
   if (!s.lineage) out.push(s.life === false ? 'nothing lives here' : 'nothing can become sapient here');
   else if (!s.sapient) out.push(`${esc(cap(s.lineage.plural))}, not yet sapient`);

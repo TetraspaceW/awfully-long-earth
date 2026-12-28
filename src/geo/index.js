@@ -5,11 +5,12 @@
 import { globalX, globalY, isTerra, posKey, CELLS, H, W, latOf, lonOf } from '../core/frame.js';
 import { LRU } from '../core/util.js';
 import { annotateTerraSheet, terraTerrain, terraProvinces } from './terra.js';
-import { BARREN_MOIST, LIFELESS_MOIST, SURFACE, climateAt, climateShift, climateZ, terrainSeed } from './climate.js';
+import { BARREN_MOIST, LIFELESS_MOIST, LOOK, SURFACE, climateAt, climateShift, climateZ, terrainSeed } from './climate.js';
 import { bfsDistance, buildRegions } from './provinces.js';
 import { baseMoist, baseTemp, blendTowardsTerra, noiseElev, noiseMoist, noiseTemp, riverNoise } from './terrain.js';
 import { latitudes } from './bands.js';
-import { SMALL_WORLD_COLD, SPACE_TEMP, past, planetFields } from './blend.js';
+import { LATTICE_HEX, SMALL_WORLD_COLD, SPACE_TEMP, past, planetFields } from './blend.js';
+import { hexAt } from '../core/util.js';
 import { TERRA_PLANET, planetAt } from '../planet.js';
 
 // One sheet's physical geography: elevation, climate, biomes and provinces.
@@ -51,6 +52,7 @@ import { TERRA_PLANET, planetAt } from '../planet.js';
  * @property {Uint8Array} land     per cell, today
  * @property {Uint8Array} surface  per cell, SURFACE: air, airless (a small world), open space (the Gap),
  *                                 empty space, dry or lifeless (other physics)
+ * @property {Uint8Array|null} look  per cell, LOOK: how it looks strange under other physics (null: never)
  * @property {Int16Array} region   per cell: province id, or -1
  * @property {Region[]} regions
  */
@@ -83,6 +85,12 @@ export function buildSheet(worldSeed, x, y) {
         } else if (past(seed, X, Y, pf.airless[k], 83)) surface[k] = SURFACE.AIRLESS;
         else if (past(seed, X, Y, pf.dry[k], 87)) surface[k] = SURFACE.DRY;
         else if (past(seed, X, Y, pf.dead[k], 89)) surface[k] = SURFACE.LIFELESS;
+        // a crystal world grows along space's grain: hexagons and terraces
+        if (pf.look && pf.look[k] === LOOK.lattice && surface[k] !== SURFACE.SPACE && surface[k] !== SURFACE.VOID) {
+          const [cx, cy] = hexAt(X, Y, LATTICE_HEX);
+          const e = noiseElev(seed, cx, cy) - pf.sea[k];
+          elev[k] = e > 0 ? (Math.floor(e / 0.07) + 0.5) * 0.07 : e;
+        }
       }
     }
   }
@@ -121,7 +129,7 @@ export function buildSheet(worldSeed, x, y) {
     if (elev[k] >= 0 && moist[k] < 0.45 && temp[k] > 8 && riverNoise(seed, X, Y) > 0.62) moist[k] = 2;
   }
 
-  const geo = { x, y, earth, planet, elev, temp, moist, land, surface, name: null };
+  const geo = { x, y, earth, planet, elev, temp, moist, land, surface, look: pf ? pf.look : null, name: null };
   buildRegions(geo, worldSeed, earth ? terraProvinces : null);
   if (earth) annotateTerraSheet(geo);
   return geo;
@@ -174,7 +182,8 @@ export class Atlas {
 }
 const shared = new Map();
 
-export { BIOME, BIOME_NAMES, HAB, SURFACE, classify } from './climate.js';
+export { BIOME, BIOME_NAMES, HAB, LOOK, LOOKS, SURFACE, classify } from './climate.js';
+export { LATTICE_HEX } from './blend.js';
 export { regionCapacity, cellTemp, cellBiome, seaState, SEA_STATES } from './climate.js';
 export { climateAt, climateName, climateShift, terrainSeed } from './climate.js';
 export { seaLevel, tempOffset, MIN_SEA } from './climate.js';

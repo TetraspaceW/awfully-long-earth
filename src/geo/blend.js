@@ -10,12 +10,14 @@
 // of following the edge.
 
 import { CELLS, H, W, globalX, globalY } from '../core/frame.js';
+import { LOOK } from './climate.js';
 import { fade } from '../core/util.js';
 import { fbm } from '../core/random.js';
 import { planetAt } from '../planet.js';
 import { noiseElev } from './terrain.js';
 
 export const EDGE = 24;          // cells
+export const LATTICE_HEX = 5;    // size of a crystal world's hexagons, cells
 const OCEAN_WORLD_LAND = 0.03;   // share of an ocean world above its sea
 const SMALL_WORLD_LAND = 0.75;   // the rest of a small world is dry basins
 const GAP_SINK = 2.5;            // elevation units: at half, nothing stays above the sea
@@ -69,10 +71,11 @@ export function planetFields(worldSeed, seed, x, y) {
     P.push({
       dT: p.dT, g: tiltGradient(p.tilt), sea: seaOffset(seed, x + dx, y + dy, p.kind),
       air: p.kind === 'small' ? 0 : 1, space: space ? 1 : 0, empty: p.kind === 'void' ? 1 : 0,
-      dry: p.physics.water ? 0 : 1, dead: p.physics.life ? 0 : 1,
+      dry: p.physics.water ? 0 : 1, dead: p.physics.life ? 0 : 1, look: LOOK[p.physics.look] || 0,
     });
   }
   if (!any) return null;
+  const looks = P.some((p) => p.look);
   const field = () => new Float32Array(CELLS);
   const f = { dT: field(), g: field(), sea: field(), airless: field(), space: field(), empty: field(), dry: field(), dead: field() };
   const ax = [], ay = [];
@@ -91,7 +94,33 @@ export function planetFields(worldSeed, seed, x, y) {
     f.dT[k] = dT; f.g[k] = g; f.sea[k] = sea; f.airless[k] = 1 - air; f.space[k] = space;
     f.empty[k] = empty; f.dry[k] = dry; f.dead[k] = dead;
   }
+  f.look = looks ? lookField(seed, x, y, P, ax, ay) : null;
   return f;
+}
+
+// Which look each cell takes (LOOK): the one its blend weighs most, give or
+// take a wandering margin, so where two looks meet the line is ragged.
+function lookField(seed, x, y, P, ax, ay) {
+  const out = new Uint8Array(CELLS);
+  const w = new Map();
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    w.clear();
+    for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) {
+      const v = ay[j][b] * ax[i][a];
+      if (v) w.set(P[b * 3 + a].look, (w.get(P[b * 3 + a].look) || 0) + v);
+    }
+    let best = 0, top = -Infinity;
+    if (w.size === 1) best = w.keys().next().value;
+    else {
+      const X = globalX(x, i), Y = globalY(y, j);
+      for (const [look, v] of w) {
+        const s = v + 0.2 * fbm(seed + 97 + 13 * look, X, Y, 12, Infinity, 3);
+        if (s > top) { top = s; best = look; }
+      }
+    }
+    out[j * W + i] = best;
+  }
+  return out;
 }
 
 // Whether a cell whose blend is w towards some condition has it: past one half,

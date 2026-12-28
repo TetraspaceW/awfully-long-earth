@@ -19,9 +19,9 @@ DOM outside `src/ui`.
 | `names.js` | Phonologies; place, people and ruler names | itself | core |
 | `macro.js` | The macro layer: point of divergence and drift from Terra, development, state-share and unity targets, territorial federations. Pure functions of (seed, position, year) | itself | core |
 | `species.js` | Which lineage became sapient where (from the point of divergence), and what each species is like | itself | core, macro |
-| `physics.js` | The laws of nature of each sheet's universe, past the Big Bang: which law differs, and whether it allows planets, water and life (from the point of divergence) | itself | core, macro |
+| `physics.js` | The laws of nature of each sheet's universe, past the Big Bang: which law differs, whether it allows planets, water and life, and how it looks strange (from the point of divergence) | itself | core, macro |
 | `planet.js` | What kind of planet each sheet is, and its sky: tilt, day, year, orbit, moons, star (from the point of divergence), and its physics | itself | core, macro, physics |
-| `geo/` | Physical geography of a sheet, built and cached per seed by an `Atlas`. Private: `climate.js` (sea level, ice, climate field, biomes), `bands.js` (which way each place's north points: continuous climate belts), `blend.js` (each world's planet and physics, blended into its neighbours at the edges), `terrain.js`, `provinces.js`, `terra.js` (real Earth's sheet) | `index.js` | core, data, planet |
+| `geo/` | Physical geography of a sheet, built and cached per seed by an `Atlas`. Private: `climate.js` (sea level, ice, climate field, biomes), `bands.js` (which way each place's north points: continuous climate belts), `blend.js` (each world's planet and physics, blended into its neighbours at the edges, its look included), `terrain.js`, `provinces.js`, `terra.js` (real Earth's sheet) | `index.js` | core, data, planet |
 | `world/` | `world.js`: `World` (registries of peoples, states, blocs, generated tiles) and snapshots. `stats.js`: population, economy, queries. Private: `save.js` (the save format) | `world.js`, `stats.js` | core, geo, names, data |
 | `history/` | Sheet generation. Private: `kernel.js` (`SheetRun`), `chronicle.js`, the systems in `nature.js` and `politics.js`, `forward.js`, `naming.js` | `index.js` | core, geo, macro, species, world, names |
 | `terra.js` | Writes Terra's 1–2000 CE record into a World | itself | core, geo, world, names, data |
@@ -44,6 +44,8 @@ only the engine, the renderer and core.
   world, a small barren world, or the Gap, a sheet with no land and no provinces;
   further, `sheet.planet.physics` (`physics.js`) says how the laws of its
   universe differ, and `void`, empty space, is a universe with no planets.
+  `sheet.look` (per cell, geo `LOOK`) is how it looks strange under other
+  physics: plants in other colours, a carbon world, glowing seas, crystal facets.
 - **Tile** (`world/world.js`, `TileHistory`): one sheet's backstory millennium,
   stored as 5 **snapshots** 250 years apart. A snapshot is three arrays over
   the sheet's provinces: `owner` (polity id), `culture` (people id) and `tech`.

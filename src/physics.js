@@ -28,11 +28,18 @@
 //                together; a strong force a few percent stronger, binding the
 //                diproton so that the Big Bang burned the hydrogen (Dyson 1971),
 //                or weaker, so the deuteron comes apart and no star can light;
-//                gravity so strong that the stars burned out long ago.
+//                gravity so strong that the stars burned out long ago; a weak
+//                force so strong that everything is radioactive.
 //   LAWS_ERA     Other laws altogether: more or fewer dimensions of space, in
 //                which no orbit or atom is stable (Ehrenfest 1917, Tegmark 1997),
 //                or a Higgs field strong enough that protons decay and no atom
-//                forms (Agrawal et al. 1998).
+//                forms (Agrawal et al. 1998), or space with a grain to it.
+//
+// Some universes look strange, too (`look`, drawn by geo and render.js): plants
+// in other colours, their pigments tuned to starlight that isn't the Sun's (as
+// Kiang 2007 worked out for other stars: black under dim red ones); carbon
+// worlds of graphite, diamond and tar (Kuchner and Seager 2005); seas glowing
+// with Cherenkov light; crystal worlds faceted along space's grain.
 //
 // Some universes at every stage can still hold life. Like a planet (planet.js),
 // a universe is drawn once per sheet, and the odds of each outcome grow with
@@ -55,15 +62,30 @@ export const LAWS_ERA = 1e17;        // other laws, spread out by 1000 times thi
  * @property {boolean} planets  whether there are stars and planets at all
  * @property {boolean} water    whether there is water
  * @property {boolean} life     whether its chemistry allows life
+ * @property {string} look      '' for Terra's; else a key of LOOKS: how it looks strange
  */
 
 /** @type {Physics} */
-export const TERRA_PHYSICS = Object.freeze({ law: '', dT: 0, planets: true, water: true, life: true });
+export const TERRA_PHYSICS = Object.freeze({ law: '', dT: 0, planets: true, water: true, life: true, look: '' });
 
 // Each stage's outcomes and odds. '' falls through to the stage before.
 const CONSTANTS = [['carbonless', 0.25], ['oxygenless', 0.2], ['tuned', 0.55]];
-const VACUA = [['weakless', 0.2], ['void', 0.2], ['crunch', 0.1], ['helium', 0.1], ['starless', 0.1], ['burnt', 0.1], ['', 0.2]];
-const LAWS_TABLE = [['dimensions', 0.25], ['atomless', 0.15], ['', 0.6]];
+const VACUA = [['weakless', 0.18], ['void', 0.18], ['crunch', 0.1], ['helium', 0.1], ['starless', 0.1], ['burnt', 0.1], ['radiant', 0.1], ['', 0.14]];
+const LAWS_TABLE = [['dimensions', 0.2], ['atomless', 0.12], ['lattice', 0.15], ['', 0.53]];
+
+// Strange looks, with a short name for each. The plant colours show only where
+// something grows.
+export const LOOKS = {
+  purple: 'purple plants', black: 'black plants', red: 'red plants', blue: 'blue plants', gold: 'golden plants',
+  carbon: 'graphite, diamond and tar', radiant: 'glowing seas', lattice: 'crystal facets',
+};
+export const PIGMENTS = ['purple', 'black', 'red', 'blue', 'gold'];
+// how often a livable universe's plants differ, and in what colour: under a
+// universe's own starlight, any; under weakless dim stars, mostly dark
+const PIGMENT_ODDS = {
+  tuned: [0.3, [['purple', 0.3], ['red', 0.2], ['blue', 0.2], ['gold', 0.15], ['black', 0.15]]],
+  weakless: [0.6, [['black', 0.45], ['red', 0.35], ['purple', 0.2]]],
+};
 
 const BUBBLE = 'Its universe began in another bubble of the inflating vacuum, before Terra\'s did';
 const VACUUM = 'Its universe settled into another vacuum';
@@ -85,7 +107,8 @@ export const LAWS = {
   },
   oxygenless: {
     name: 'stars that make no oxygen', water: false, life: false,
-    note: () => `${BUBBLE}, with constants a little off Terra's: enough that its stars, making carbon too readily, burned almost none of it on into oxygen. Without oxygen there is no water: its planets are graphite and carbide, with dry basins, and nothing lives.`,
+    look: 'carbon',
+    note: () => `${BUBBLE}, with constants a little off Terra's: enough that its stars, making carbon too readily, burned almost none of it on into oxygen. Without oxygen there is no water: its planets are carbon worlds of graphite glittering with diamond, their basins pooled with tar, and nothing lives.`,
   },
   weakless: {
     name: 'no weak force',
@@ -99,7 +122,7 @@ export const LAWS = {
   crunch: {
     name: 'falling back together',
     dT: (s, u) => 150 + 750 * u,
-    note: (ph) => `${VACUUM}, whose dark energy is negative: its expansion stopped, and it is falling back together. The afterglow of its Big Bang is blueshifted to a furnace's heat, ${deg(ph.dT)} hotter than Terra, and any seas have boiled away.`,
+    note: (ph) => `${VACUUM}, whose dark energy is negative: its expansion stopped, and it is falling back together. The afterglow of its Big Bang is blueshifted to a furnace's heat, ${deg(ph.dT)} hotter than Terra, and any seas have boiled away${ph.dT > 510 ? '. Its rock glows red-hot' : ''}.`,
   },
   helium: {
     name: 'no hydrogen, no water', water: false, life: false,
@@ -114,6 +137,10 @@ export const LAWS = {
     dT: (s, u) => -(215 + 20 * u),
     note: () => `${VACUUM}, where gravity is far stronger than Terra's. Its stars were small, fierce and brief, and all burned out long ago: everything here circles a dead star in the dark, frozen solid.`,
   },
+  radiant: {
+    name: 'everything radioactive', life: false, look: 'radiant',
+    note: () => `${VACUUM}, whose weak force is far stronger than Terra's: elements that are stable on Terra decay here, and everything is radioactive. Its seas glow blue with Cherenkov light, like a reactor's cooling pond, and nothing lives.`,
+  },
   dimensions: {
     name: 'other dimensions', planets: false,
     note: () => `${OTHER}: its space does not have three dimensions. With more, no orbit and no atom is stable; with fewer, nothing complex holds together. There is nothing here to stand on, or to see.`,
@@ -121,6 +148,10 @@ export const LAWS = {
   atomless: {
     name: 'no atoms', planets: false,
     note: () => `${OTHER}: its Higgs field is several times stronger, so the proton outweighs the neutron and decays. There are no atoms, only a thin fog of neutrons, and nothing forms.`,
+  },
+  lattice: {
+    name: 'space with a grain', life: false, look: 'lattice',
+    note: () => `${OTHER}: its space has a grain, a lattice that light and matter feel, as some theories of quantum gravity allow. Everything grows along it, from crystals to coastlines: its land is faceted in hexagons and terraces, in colours Terra's light has no names for, and nothing lives.`,
   },
 };
 
@@ -137,10 +168,13 @@ export function physicsFor(seed, x, y, pod) {
   if (!law && u('constants?') < logRamp(pod, BIG_BANG, 10 * BIG_BANG)) law = pick(CONSTANTS, u('constants'));
   if (!law) return TERRA_PHYSICS;
   const L = LAWS[law];
+  let look = L.look || '';
+  const pigment = PIGMENT_ODDS[law];
+  if (pigment && u('pigment?') < pigment[0]) look = pick(pigment[1], u('pigment'));
   return {
     law,
     dT: L.dT ? L.dT(logRamp(pod, BIG_BANG, 10 * BIG_BANG), u('dT')) : 0,
-    planets: L.planets !== false, water: L.water !== false, life: L.life !== false,
+    planets: L.planets !== false, water: L.water !== false, life: L.life !== false, look,
   };
 }
 

@@ -52,6 +52,11 @@ export const LIFELESS_MOIST = -20;
 // physics.js); air but no water (dry rock and dry basins); air and water but
 // no life (bare rock, and seas)
 export const SURFACE = { AIR: 0, AIRLESS: 1, SPACE: 2, VOID: 3, DRY: 4, LIFELESS: 5 };
+// How a cell looks strange under other physics (physics.js names them; index 0
+// is Terra's look): plants in other colours, a carbon world, glowing seas,
+// crystal facets.
+export const LOOKS = ['', 'purple', 'black', 'red', 'blue', 'gold', 'carbon', 'radiant', 'lattice'];
+export const LOOK = Object.fromEntries(LOOKS.map((l, i) => [l, i]));
 
 export function classify(e, T, M, sl) {
   if (e < sl) return BIOME.OCEAN;
@@ -145,15 +150,21 @@ export function cellTemp(geo, k, Y) { return geo.temp[k] + tempOffset(Y); }
 // What the sea is doing at an ocean cell: frozen over, open water, steaming, or
 // boiled away to bare seabed. A small world never kept its seas, and a world
 // with no water never had any (basin); the Gap has no planet at all (void),
-// and a universe with no planets nothing at all (empty).
-export const SEA_STATES = { ice: 'Frozen ocean', water: 'Ocean', steam: 'Steaming ocean', dry: 'Boiled-off seabed', basin: 'Dry basin', void: 'Asteroid belt', empty: 'Empty space' };
+// and a universe with no planets nothing at all (empty). A carbon world's
+// basins hold tar; a radioactive one's seas glow.
+export const SEA_STATES = {
+  ice: 'Frozen ocean', water: 'Ocean', steam: 'Steaming ocean', dry: 'Boiled-off seabed', basin: 'Dry basin',
+  void: 'Asteroid belt', empty: 'Empty space', tar: 'Tar sea', glowing: 'Glowing sea',
+};
 export function seaState(geo, k, Y) {
   const s = geo.surface ? geo.surface[k] : SURFACE.AIR;
+  const look = geo.look ? geo.look[k] : 0;
   if (s === SURFACE.SPACE) return 'void';
   if (s === SURFACE.VOID) return 'empty';
-  if (s === SURFACE.AIRLESS || s === SURFACE.DRY) return 'basin';
+  if (s === SURFACE.AIRLESS || s === SURFACE.DRY) return look === LOOK.carbon ? 'tar' : 'basin';
   const T = cellTemp(geo, k, Y);
-  return T < -12 ? 'ice' : T > 110 ? 'dry' : T > 60 ? 'steam' : 'water';
+  const w = T < -12 ? 'ice' : T > 110 ? 'dry' : T > 60 ? 'steam' : 'water';
+  return look === LOOK.radiant && (w === 'water' || w === 'steam') ? 'glowing' : w;
 }
 
 // Biome of one cell at year Y.

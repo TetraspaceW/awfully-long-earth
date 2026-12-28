@@ -27,7 +27,7 @@
 import { isTerra } from './core/frame.js';
 import { logRamp, pick } from './core/util.js';
 import { divergence, u01 } from './macro.js';
-import { TERRA_PHYSICS, physicsFor, physicsNote } from './physics.js';
+import { PIGMENTS, TERRA_PHYSICS, physicsFor, physicsNote } from './physics.js';
 
 export const ASTRO_ERA = 5e7;       // orbits can no longer be traced back
 export const MOON_FORMED = 4.51e9;  // the giant impact
@@ -124,8 +124,16 @@ export function planetNote(p) {
   if (!p.differs) return null;
   const laws = physicsNote(p.physics);
   if (p.kind === 'void') return laws;
-  const note = planetOnly(p);
+  const note = planetOnly(p) + pigmentNote(p);
   return laws ? `${laws} ${note}` : note;
+}
+
+// Plants in another colour, where anything grows.
+function pigmentNote(p) {
+  const c = p.physics.look;
+  if (!PIGMENTS.includes(c) || !alive(p)) return '';
+  if (c === 'black') return ' Its plants are black, soaking up every colour of their stars\' feeble light.';
+  return ` Its plants are ${c === 'gold' ? 'golden' : c}: their pigment, like Terra's chlorophyll, is tuned to their starlight, which is not the Sun's.`;
 }
 
 function planetOnly(p) {

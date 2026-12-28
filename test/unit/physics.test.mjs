@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BIG_BANG, LAWS, LAWS_ERA, TERRA_PHYSICS, VACUUM_ERA, physicsNote } from '../../src/physics.js';
+import { BIG_BANG, LAWS, LAWS_ERA, LOOKS, PIGMENTS, TERRA_PHYSICS, VACUUM_ERA, physicsNote } from '../../src/physics.js';
 import { alive, planetAt, planetNote } from '../../src/planet.js';
-import { BIOME, buildSheet, cellBiome, seaState } from '../../src/geo/index.js';
+import { BIOME, LATTICE_HEX, LOOK, SURFACE, buildSheet, cellBiome, seaState } from '../../src/geo/index.js';
+import { hexAt } from '../../src/core/util.js';
+import { globalX, globalY } from '../../src/core/frame.js';
 import { World } from '../../src/world/world.js';
 import { buildTerra } from '../../src/terra.js';
 import { generateTile } from '../../src/history/index.js';
@@ -24,8 +26,8 @@ for (let r = 300; r < 6000; r += 97) for (let a = 0; a < 60; a++) {
   if (p.physics.law && !first.has(p.physics.law)) first.set(p.physics.law, [x, y, p]);
   if (p.physics.law && p.kind === 'earth' && !firstEarth.has(p.physics.law)) firstEarth.set(p.physics.law, [x, y, p]);
 }
-const VACUA = ['weakless', 'void', 'crunch', 'helium', 'starless', 'burnt'];
-const OTHER_LAWS = ['dimensions', 'atomless'];
+const VACUA = ['weakless', 'void', 'crunch', 'helium', 'starless', 'burnt', 'radiant'];
+const OTHER_LAWS = ['dimensions', 'atomless', 'lattice'];
 
 test('this side of the Big Bang, physics is Terra\'s; past ten times its age, never', () => {
   assert.equal(planetAt(20000, 0, 0).physics, TERRA_PHYSICS);
@@ -45,7 +47,7 @@ test('the physics differs by stages: constants, then other vacua, then other law
   }
   // some universes at every stage can hold life
   for (const law of ['tuned', 'weakless']) assert.ok(alive(first.get(law)[2]) || first.get(law)[2].kind === 'gap' || first.get(law)[2].kind === 'small');
-  for (const law of ['carbonless', 'oxygenless', 'helium']) assert.ok(!alive(first.get(law)[2]));
+  for (const law of ['carbonless', 'oxygenless', 'helium', 'radiant', 'lattice']) assert.ok(!alive(first.get(law)[2]));
   assert.ok(first.get('crunch')[2].dT > 140, 'a collapsing universe is a furnace');
   for (const p of sampled) if (p.physics.law === 'burnt') assert.ok(p.dT < -200, 'a dead star leaves a world frozen, whatever its orbit');
   for (const law of ['void', 'starless', 'dimensions', 'atomless']) assert.equal(first.get(law)[2].kind, 'void');
@@ -90,4 +92,88 @@ test('other physics shapes the geography: empty space, dry rock, bare rock', () 
     const h = generateTile(w, x, y);
     assert.ok(h.snaps[4].culture.every((c) => c === 0), `people on ${x},${y}`);
   }
+});
+
+test('some universes look strange: other plant colours, carbon, glowing seas, crystal', () => {
+  const seen = new Set(sampled.map((p) => p.physics.look));
+  for (const look of Object.keys(LOOKS)) assert.ok(seen.has(look), `no ${look} world found`);
+  for (const p of sampled) {
+    const { law, look } = p.physics;
+    // plants take other colours only under a universe's own starlight
+    if (PIGMENTS.includes(look)) assert.ok(['tuned', 'weakless'].includes(law), `${look} plants under ${law}`);
+    if (law === 'oxygenless') assert.equal(look, 'carbon');
+    if (law === 'radiant' || law === 'lattice') assert.equal(look, law);
+    if (!law) assert.equal(look, '');
+  }
+  // the planet's note says what colour its plants are, where any grow
+  const pigmented = sampled.filter((p) => PIGMENTS.includes(p.physics.look));
+  const living = pigmented.find((p) => alive(p)), lifeless = pigmented.find((p) => !alive(p));
+  assert.match(planetNote(living), /Its plants are/);
+  if (lifeless) assert.doesNotMatch(planetNote(lifeless), /Its plants are/);
+});
+
+test('strange looks shape the geography: tar, glowing seas, faceted land', () => {
+  const earths = (law) => { const out = []; for (let r = 300; r < 6000 && out.length < 8; r += 97) for (let a = 0; a < 60; a++) {
+    const x = Math.round(r * Math.cos(a)), y = Math.round(r * Math.sin(a));
+    const p = planetAt(20000, x, y);
+    if (p.physics.law === law && p.kind === 'earth') out.push([x, y]);
+  } return out; };
+  // a carbon world: tar in its basins, graphite on its land
+  const [cx, cy] = earths('oxygenless')[0];
+  const carbon = buildSheet(20000, cx, cy);
+  let tar = 0;
+  for (let k = 0; k < CELLS; k++) {
+    if (!inner(k)) continue;
+    assert.equal(carbon.look[k], LOOK.carbon);
+    if (carbon.elev[k] < 0) { tar++; assert.equal(seaState(carbon, k, 2000), 'tar'); }
+    else assert.equal(carbon.surface[k], SURFACE.DRY);
+  }
+  assert.ok(tar > 0);
+  // a radioactive world: its liquid seas glow, though frozen or boiled ones do not
+  let glowing = 0;
+  for (const [x, y] of earths('radiant')) {
+    const g = buildSheet(20000, x, y);
+    for (let k = 0; k < CELLS; k++) {
+      if (!inner(k) || cellBiome(g, k, 2000) !== BIOME.OCEAN) continue;
+      const sea = seaState(g, k, 2000);
+      assert.ok(['glowing', 'ice', 'dry'].includes(sea), sea);
+      if (sea === 'glowing') glowing++;
+    }
+  }
+  assert.ok(glowing > 0, 'no glowing sea found');
+  // a crystal world: land in terraces, flat across each hexagon
+  const [lx, ly] = earths('lattice')[0];
+  const crystal = buildSheet(20000, lx, ly);
+  const byHex = new Map();
+  let land = 0;
+  for (let k = 0; k < CELLS; k++) {
+    if (!inner(k) || crystal.elev[k] <= 0) continue;
+    land++;
+    const step = crystal.elev[k] / 0.07 - 0.5;   // elevations are stored as float32
+    assert.ok(Math.abs(step - Math.round(step)) < 1e-5, `elevation ${crystal.elev[k]} off the terraces`);
+    const [, , q, r] = hexAt(globalX(lx, k % W), globalY(ly, (k / W) | 0), LATTICE_HEX);
+    const key = `${q},${r}`;
+    if (byHex.has(key)) assert.equal(crystal.elev[k], byHex.get(key));
+    else byHex.set(key, crystal.elev[k]);
+  }
+  assert.ok(land > 20, `${land} land cells`);
+});
+
+test('a look runs on across a sheet edge, its border ragged but unbroken', () => {
+  // find a strange-looking sheet beside one that looks otherwise
+  let pair = null;
+  for (let r = 300; r < 6000 && !pair; r += 97) for (let a = 0; a < 60 && !pair; a++) {
+    const x = Math.round(r * Math.cos(a)), y = Math.round(r * Math.sin(a));
+    const A = planetAt(20000, x, y), B = planetAt(20000, x + 1, y);
+    if (A.physics.look && B.physics.look !== A.physics.look && A.kind === 'earth' && B.kind === 'earth') pair = [x, y];
+  }
+  const [x, y] = pair;
+  const a = buildSheet(20000, x, y), b = buildSheet(20000, x + 1, y);
+  let agree = 0;
+  for (let j = 0; j < H; j++) if (a.look[j * W + W - 1] === b.look[j * W]) agree++;
+  assert.ok(agree > 0.8 * H, `looks agree on ${agree} of ${H} cells across the edge`);
+  // deep inside, each sheet keeps its own look
+  const mid = (H >> 1) * W + (W >> 1);
+  assert.equal(a.look[mid], LOOK[planetAt(20000, x, y).physics.look]);
+  assert.equal(b.look[mid], LOOK[planetAt(20000, x + 1, y).physics.look]);
 });

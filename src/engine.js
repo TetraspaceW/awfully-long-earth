@@ -25,7 +25,7 @@ import { BIOME, BIOME_NAMES, cellBiome, cellTemp, seaState, climateName, SEA_STA
 import { development, divergence, eraShift, federationAt, FED_ERA } from './macro.js';
 import { cultureSpecies, habitatName, lineageAt, refreshSpecies, speciesInfo } from './species.js';
 import { habitable, planetAt, planetNote, PLANET_KINDS } from './planet.js';
-import { LAWS } from './physics.js';
+import { LAWS, LOOKS as LOOK_NAMES, PIGMENTS } from './physics.js';
 import { rasterTile } from './render.js';
 
 // Terra's present-day neighbours, revealed in a new world.
@@ -238,14 +238,17 @@ export class BigEarth extends Emitter {
    * A revealed sheet agrees with it in the large: its planet, its climate, the
    * lineage most of its peoples belong to, its era and its federations.
    * @returns {{x: number, y: number, planet: 'earth'|'ocean'|'small'|'gap'|'void',
-   *   law: {id: string, name: string} | null, water: boolean, life: boolean,
+   *   law: {id: string, name: string} | null, look: {id: string, name: string} | null,
+   *   water: boolean, life: boolean,
    *   dT: number, climate: string | null, shift: number,
    *   pod: number, sapient: boolean, tech: number,
    *   lineage: {id: string, name: string, plural: string, hue: number} | null,
    *   federation: string | null}}
    *   planet: what kind of planet it is (see planet.js), void if its universe
    *   has none; law: how its universe's physics differs from Terra's, if it
-   *   does (see physics.js); water, life: whether its physics allows them;
+   *   does (see physics.js); look: how it looks strange, if it does (plant
+   *   colours count only where something grows); water, life: whether its
+   *   physics allows them;
    *   dT: mean warming against Terra, its orbit and physics included; climate: its name, as climate(x, y)
    *   gives it (null on a small world and the Gap, which have no air);
    *   shift: years ahead (+) or behind (-) Terra;
@@ -273,6 +276,7 @@ export class BigEarth extends Emitter {
     return {
       x, y, planet: p.kind, dT, climate: air ? climateName(dT) : null, shift, pod: lin.pod, sapient, lineage,
       law: p.physics.law ? { id: p.physics.law, name: LAWS[p.physics.law].name } : null,
+      look: p.physics.look && (alive || !PIGMENTS.includes(p.physics.look)) ? { id: p.physics.look, name: LOOK_NAMES[p.physics.look] } : null,
       water: p.physics.water, life: p.physics.life,
       tech: sapient ? techCap(E) * development(this.seed, gx, gy, Y) : 0,
       federation: sapient && E >= FED_ERA ? (federationAt(this.seed, gx, gy, Y)?.id ?? null) : null,
