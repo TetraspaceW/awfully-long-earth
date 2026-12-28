@@ -65,6 +65,7 @@ export function buildSheet(worldSeed, x, y) {
   const temp = new Float32Array(CELLS);
   const moist = new Float32Array(CELLS);
   const surface = new Uint8Array(CELLS);   // SURFACE: air, airless, open space...
+  let look = null;                         // LOOK, where any world near differs
   const seed = terrainSeed(worldSeed);
   const pf = earth ? null : planetFields(worldSeed, seed, x, y);
   const alat = earth ? null : latitudes(seed, x, y);
@@ -75,6 +76,7 @@ export function buildSheet(worldSeed, x, y) {
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) elev[j * W + i] = noiseElev(seed, globalX(x, i), globalY(y, j));
     blendTowardsTerra(x, y, elev, terraTerrain().elev);
     if (pf) {
+      if (pf.lookAt) look = new Uint8Array(CELLS);
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
         const k = j * W + i, X = globalX(x, i), Y = globalY(y, j);
         elev[k] -= pf.sea[k];
@@ -85,8 +87,9 @@ export function buildSheet(worldSeed, x, y) {
         } else if (past(seed, X, Y, pf.airless[k], 83)) surface[k] = SURFACE.AIRLESS;
         else if (past(seed, X, Y, pf.dry[k], 87)) surface[k] = SURFACE.DRY;
         else if (past(seed, X, Y, pf.dead[k], 89)) surface[k] = SURFACE.LIFELESS;
+        if (look) look[k] = pf.lookAt(i, j, surface[k] === SURFACE.VOID);
         // a crystal world grows along space's grain: hexagons and terraces
-        if (pf.look && pf.look[k] === LOOK.lattice && surface[k] !== SURFACE.SPACE && surface[k] !== SURFACE.VOID) {
+        if (look && look[k] === LOOK.lattice && surface[k] !== SURFACE.SPACE && surface[k] !== SURFACE.VOID) {
           const [cx, cy] = hexAt(X, Y, LATTICE_HEX);
           const e = noiseElev(seed, cx, cy) - pf.sea[k];
           elev[k] = e > 0 ? (Math.floor(e / 0.07) + 0.5) * 0.07 : e;
@@ -113,11 +116,12 @@ export function buildSheet(worldSeed, x, y) {
     if (!pf) {
       temp[k] = baseTemp(alat[k], elev[k]) + climateShift(climateZ(seed, X, Y)) + 4 * noiseTemp(seed, X, Y);
     } else {
-      // an airless world keeps no greenhouse, and is a Mars; open space is colder still
+      // an airless world keeps no greenhouse, and is a Mars; open space is colder
+      // still, unless something hot fills it
       const air = 1 - pf.airless[k];
       let T = baseTemp(alat[k], elev[k], pf.g[k]) + pf.dT[k] + air * climateShift(climateZ(seed, X, Y))
         + (1 - air) * SMALL_WORLD_COLD + 4 * noiseTemp(seed, X, Y);
-      T += pf.space[k] * (SPACE_TEMP - T);
+      T += pf.space[k] * ((pf.spaceT ? pf.spaceT[k] : SPACE_TEMP) - T);
       temp[k] = T;
     }
     if (surface[k]) {
@@ -129,7 +133,7 @@ export function buildSheet(worldSeed, x, y) {
     if (elev[k] >= 0 && moist[k] < 0.45 && temp[k] > 8 && riverNoise(seed, X, Y) > 0.62) moist[k] = 2;
   }
 
-  const geo = { x, y, earth, planet, elev, temp, moist, land, surface, look: pf ? pf.look : null, name: null };
+  const geo = { x, y, earth, planet, elev, temp, moist, land, surface, look, name: null };
   buildRegions(geo, worldSeed, earth ? terraProvinces : null);
   if (earth) annotateTerraSheet(geo);
   return geo;

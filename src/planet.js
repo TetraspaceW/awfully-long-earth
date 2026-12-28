@@ -27,7 +27,7 @@
 import { isTerra } from './core/frame.js';
 import { logRamp, pick } from './core/util.js';
 import { divergence, u01 } from './macro.js';
-import { PIGMENTS, TERRA_PHYSICS, physicsFor, physicsNote } from './physics.js';
+import { LOOKS, MEDIA, PIGMENTS, TERRA_PHYSICS, physicsFor, physicsNote } from './physics.js';
 
 export const ASTRO_ERA = 5e7;       // orbits can no longer be traced back
 export const MOON_FORMED = 4.51e9;  // the giant impact
@@ -114,6 +114,15 @@ export const PLANET_KINDS = {
   gap: 'The Gap',
   void: 'Empty space',
 };
+
+/** What a world is, in a few words: its kind, or what fills a universe with no planets. */
+export function planetName(p) {
+  if (p.kind === 'void' && MEDIA.includes(p.physics.look)) {
+    const name = LOOKS[p.physics.look];
+    return name[0].toUpperCase() + name.slice(1);
+  }
+  return PLANET_KINDS[p.kind];
+}
 const MOON_NAMES = { one: 'a Moon like Terra\'s', none: 'no Moon', two: 'two moons', big: 'a Moon far bigger than Terra\'s' };
 const STAR_NAMES = { sun: 'a Sun like Terra\'s', orange: 'a dim orange dwarf', white: 'a hot white star' };
 const starName = (p) => (p.physics.law === 'burnt' ? 'a dead star' : STAR_NAMES[p.star]);

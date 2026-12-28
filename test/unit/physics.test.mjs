@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BIG_BANG, LAWS, LAWS_ERA, LOOKS, PIGMENTS, TERRA_PHYSICS, VACUUM_ERA, physicsNote } from '../../src/physics.js';
-import { alive, planetAt, planetNote } from '../../src/planet.js';
+import { alive, planetAt, planetName, planetNote } from '../../src/planet.js';
 import { BIOME, LATTICE_HEX, LOOK, SURFACE, buildSheet, cellBiome, seaState } from '../../src/geo/index.js';
 import { hexAt } from '../../src/core/util.js';
 import { globalX, globalY } from '../../src/core/frame.js';
@@ -26,7 +26,8 @@ for (let r = 300; r < 6000; r += 97) for (let a = 0; a < 60; a++) {
   if (p.physics.law && !first.has(p.physics.law)) first.set(p.physics.law, [x, y, p]);
   if (p.physics.law && p.kind === 'earth' && !firstEarth.has(p.physics.law)) firstEarth.set(p.physics.law, [x, y, p]);
 }
-const VACUA = ['weakless', 'void', 'crunch', 'helium', 'starless', 'burnt', 'radiant'];
+const VACUA = ['weakless', 'void', 'crunch', 'plasma', 'quarks', 'helium', 'starless', 'burnt', 'radiant', 'strange'];
+const FILLED = ['plasma', 'quarks', 'strange'];
 const OTHER_LAWS = ['dimensions', 'atomless', 'lattice'];
 
 test('this side of the Big Bang, physics is Terra\'s; past ten times its age, never', () => {
@@ -50,7 +51,7 @@ test('the physics differs by stages: constants, then other vacua, then other law
   for (const law of ['carbonless', 'oxygenless', 'helium', 'radiant', 'lattice']) assert.ok(!alive(first.get(law)[2]));
   assert.ok(first.get('crunch')[2].dT > 140, 'a collapsing universe is a furnace');
   for (const p of sampled) if (p.physics.law === 'burnt') assert.ok(p.dT < -200, 'a dead star leaves a world frozen, whatever its orbit');
-  for (const law of ['void', 'starless', 'dimensions', 'atomless']) assert.equal(first.get(law)[2].kind, 'void');
+  for (const law of ['void', 'starless', 'dimensions', 'atomless', ...FILLED]) assert.equal(first.get(law)[2].kind, 'void');
 });
 
 test('every law is described, and an empty universe by its physics alone', () => {
@@ -176,4 +177,38 @@ test('a look runs on across a sheet edge, its border ragged but unbroken', () =>
   const mid = (H >> 1) * W + (W >> 1);
   assert.equal(a.look[mid], LOOK[planetAt(20000, x, y).physics.look]);
   assert.equal(b.look[mid], LOOK[planetAt(20000, x + 1, y).physics.look]);
+});
+
+test('some universes with no planets are filled: plasma, quarks, strange matter', () => {
+  for (const law of FILLED) {
+    // one with no universe beside it that has no planets either, and a planet
+    // to the east, the nearest found
+    let at = null;
+    for (let r = 300; r < 12000 && !at; r += 97) for (let a = 0; a < 60 && !at; a++) {
+      const x = Math.round(r * Math.cos(a)), y = Math.round(r * Math.sin(a));
+      if (planetAt(20000, x, y).physics.law !== law || planetAt(20000, x + 1, y).kind === 'gap') continue;
+      let ok = true;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) ok &&= planetAt(20000, x + dx, y + dy).kind !== 'void';
+      if (ok) at = [x, y];
+    }
+    assert.ok(at, `no ${law} universe among planets`);
+    const [x, y] = at, p = planetAt(20000, x, y);
+    assert.equal(planetName(p), LOOKS[law][0].toUpperCase() + LOOKS[law].slice(1));
+    // what fills it runs right to the edge of its space, with no empty gaps
+    const g = buildSheet(20000, x, y);
+    let filled = 0;
+    for (let k = 0; k < CELLS; k++) {
+      if (g.surface[k] !== SURFACE.VOID) continue;
+      filled++;
+      assert.equal(seaState(g, k, 2000), law);
+    }
+    assert.ok(filled > CELLS / 2);
+    assert.equal(g.regions.length, 0);
+    // a hot sea scorches its neighbours' edges, past the point where rock glows
+    const east = buildSheet(20000, x + 1, y);
+    let hottest = -Infinity;
+    for (let j = EDGE; j < H - EDGE; j++) hottest = Math.max(hottest, east.temp[j * W]);
+    if (law === 'strange') assert.ok(hottest < 100, `${hottest} °C beside a cold sea`);
+    else assert.ok(hottest > 525, `only ${hottest} °C beside a ${law} sea`);
+  }
 });

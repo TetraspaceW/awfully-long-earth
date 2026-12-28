@@ -27,7 +27,10 @@ export const sheetsApart = (ax, ay, bx, by) => Math.round(Math.hypot(ax - bx, ay
 // HTML phrases: its planet and physics, its climate, who lives there and their era.
 export function surveyFacts(s) {
   const laws = s.law ? [`other physics: ${esc(s.law.name)}`] : [];
-  if (s.planet === 'void') return ['Empty space, with no stars or planets', ...laws];
+  if (s.planet === 'void') {
+    const what = s.look ? esc(s.look.name[0].toUpperCase() + s.look.name.slice(1)) : 'Empty space';
+    return [`${what}, with no stars or planets`, ...laws];
+  }
   if (s.planet === 'gap') return ['The Gap, with no planet, only asteroids', ...laws];
   if (s.planet === 'small') return ['A small, airless world where nothing lives', ...laws];
   const t = Math.round(s.dT);

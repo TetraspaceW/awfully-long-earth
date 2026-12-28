@@ -82,6 +82,8 @@ test('save and load round-trip, keeping game data in ext', () => {
   assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 3 }), /unknown save version/);
   // and version 4 before glowing seas and crystal worlds
   assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 4 }), /unknown save version/);
+  // and version 5 before seas of plasma, quarks and strange matter
+  assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 5 }), /unknown save version/);
 });
 
 test('custom map modes plug into the rasteriser', () => {

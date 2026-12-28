@@ -88,6 +88,50 @@ function facetRgb(geo, k) {
   const rgb = hsl(hashN(q, r, 'facet') % 360, 55, 58 + Math.min(24, geo.elev[k] * 60));
   return Math.hypot(X - cx, Y - cy) > 0.8 * LATTICE_HEX ? mix(rgb, [34, 30, 52], 0.55) : rgb;
 }
+// Stellar plasma, filling a collapsing universe whose stars have boiled away:
+// granulation as on the Sun's surface: cells of rising plasma, bright at the
+// centre, some brighter than others, about seven cells (a thousand kilometres)
+// across, between narrow dark lanes where it sinks, with dark spots.
+function plasmaRgb(geo, k) {
+  const [X, Y] = gxy(geo, k);
+  // warped, so the cells' edges curve
+  const S = 7, gx = (X + 2.5 * swirl(X, Y, 9, 7208)) / S, gy = (Y + 2.5 * swirl(X, Y, 9, 7209)) / S;
+  const ix = Math.floor(gx), iy = Math.floor(gy);
+  let f1 = Infinity, f2 = Infinity, id = 0;
+  for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+    const h = hashN(ix + a, iy + b, 'granule');
+    const px = ix + a + (h & 1023) / 1024, py = iy + b + ((h >>> 10) & 1023) / 1024;
+    const d = Math.hypot(gx - px, gy - py);
+    if (d < f1) { f2 = f1; f1 = d; id = h; } else if (d < f2) f2 = d;
+  }
+  const lane = clamp01((f2 - f1) / 0.3) ** 0.7;
+  const core = mix([232, 128, 36], [255, 234, 150], clamp01(1 - 0.6 * f1) * (0.65 + 0.35 * ((id >>> 20) & 255) / 255));
+  let rgb = mix([128, 40, 10], core, lane);
+  const spot = swirl(X, Y, 50, 7202);
+  if (spot > 0.5) rgb = mix(rgb, [60, 18, 6], clamp01((spot - 0.5) * 6));
+  return rgb;
+}
+// A sea of quarks and gluons, two trillion degrees and more: blue-white,
+// roiling. (Its quarks' colour charges, which physicists call red, green and
+// blue, are not colours at all; here they show as specks all the same.)
+function quarkRgb(geo, k) {
+  const [X, Y] = gxy(geo, k);
+  const wx = X + 14 * swirl(X, Y, 28, 7203), wy = Y + 14 * swirl(X, Y, 28, 7204);
+  const v = 0.5 + 0.5 * swirl(wx, wy, 12, 7205);
+  const h = unit(X, Y, 'colour');
+  if (h < 0.01) return [[255, 70, 80], [80, 255, 110], [80, 120, 255]][hashN(X, Y, 'charge') % 3];
+  return v > 0.5 ? mix([196, 170, 255], [255, 250, 255], (v - 0.5) * 2) : mix([104, 56, 220], [196, 170, 255], v * 2);
+}
+// A sea of strange matter, cold and dense: a liquid mirror, its surface banded
+// like chrome by the reflections of a sky it has nothing in.
+function strangeRgb(geo, k) {
+  const [X, Y] = gxy(geo, k);
+  const b = Y / 26 + 2.2 * swirl(X, Y, 44, 7206) + 0.25 * swirl(X, Y, 9, 7207);
+  const f = b - Math.floor(b);
+  if (unit(X, Y, 'glint') < 0.004) return [255, 255, 255];
+  return f < 0.5 ? mix([232, 214, 246], [124, 74, 160], f * 2) : mix([26, 8, 36], [96, 40, 112], (f - 0.5) * 2);
+}
+
 // Rock glows visibly from about 525 °C (the Draper point): a darkening crust
 // split by glowing cracks, red, then orange, that widen as it heats.
 function hot(rgb, T, geo, k) {
@@ -241,11 +285,16 @@ function climateOrSea(info) {
 
 // Worlds with nothing on them to map, the same in every mode: the Gap's open
 // space, empty space where no planets form, and a small world's dusty rock
-// (pinker than a Venusian world's).
+// (pinker than a Venusian world's); and universes with no planets but filled
+// with plasma, quarks or strange matter.
 const LIFELESS_RGB = { gap: [14, 16, 26], void: [3, 3, 6], small: [196, 126, 98] };
+// what fills a universe with no planets, where anything does
+const FILLED_RGB = { plasma: [255, 182, 74], quarks: [226, 212, 255], strange: [146, 92, 176] };
 
 /** The colour of an unrevealed world in a map mode, from BigEarth#survey(x, y). */
 export function surveyRgb(modeId, info) {
+  const filled = info.planet === 'void' && info.look && FILLED_RGB[info.look.id];
+  if (filled) return filled;
   const lifeless = LIFELESS_RGB[info.planet];
   if (lifeless) return lifeless;
   const mode = getMapMode(modeId);
@@ -307,7 +356,7 @@ registerMapMode({
 
 registerMapMode({
   id: 'terrain', label: 'Terrain',
-  legend: { kind: 'text', text: 'Climate and terrain at this date', survey: 'Unrevealed worlds: their climate; ocean worlds deeper blue, worlds with no water ochre, lifeless ones grey, small airless worlds pink, the Gap and empty space black, and under other physics, stranger things' },
+  legend: { kind: 'text', text: 'Climate and terrain at this date', survey: 'Unrevealed worlds: their climate; ocean worlds deeper blue, worlds with no water ochre, lifeless ones grey, small airless worlds pink, the Gap and empty space black, and under other physics, stranger things: seas of plasma, quarks or strange matter where there are no planets' },
   survey: climateOrSea,
 });
 
@@ -329,6 +378,9 @@ export function terrainRgb(geo, k, Y, b = cellBiome(geo, k, Y)) {
     const sea = seaState(geo, k, Y);
     if (sea === 'void') return spaceRgb(geo, k);
     if (sea === 'empty') return emptyRgb(geo, k);
+    if (sea === 'plasma') return plasmaRgb(geo, k);
+    if (sea === 'quarks') return quarkRgb(geo, k);
+    if (sea === 'strange') return strangeRgb(geo, k);
     if (sea === 'tar') return tarRgb(geo, k);
     if (sea === 'glowing') return glowRgb(geo, k, depth);
     // a small world's lowlands: dust-filled basins that never held seas long;

@@ -54,8 +54,9 @@ export const LIFELESS_MOIST = -20;
 export const SURFACE = { AIR: 0, AIRLESS: 1, SPACE: 2, VOID: 3, DRY: 4, LIFELESS: 5 };
 // How a cell looks strange under other physics (physics.js names them; index 0
 // is Terra's look): plants in other colours, a carbon world, glowing seas,
-// crystal facets.
-export const LOOKS = ['', 'purple', 'black', 'red', 'blue', 'gold', 'carbon', 'radiant', 'lattice'];
+// crystal facets; and filling a universe with no planets, plasma, a quark sea or
+// strange matter.
+export const LOOKS = ['', 'purple', 'black', 'red', 'blue', 'gold', 'carbon', 'radiant', 'lattice', 'plasma', 'quarks', 'strange'];
 export const LOOK = Object.fromEntries(LOOKS.map((l, i) => [l, i]));
 
 export function classify(e, T, M, sl) {
@@ -151,16 +152,19 @@ export function cellTemp(geo, k, Y) { return geo.temp[k] + tempOffset(Y); }
 // boiled away to bare seabed. A small world never kept its seas, and a world
 // with no water never had any (basin); the Gap has no planet at all (void),
 // and a universe with no planets nothing at all (empty). A carbon world's
-// basins hold tar; a radioactive one's seas glow.
+// basins hold tar; a radioactive one's seas glow. Some universes with no
+// planets are filled, with plasma, quarks or strange matter.
 export const SEA_STATES = {
   ice: 'Frozen ocean', water: 'Ocean', steam: 'Steaming ocean', dry: 'Boiled-off seabed', basin: 'Dry basin',
   void: 'Asteroid belt', empty: 'Empty space', tar: 'Tar sea', glowing: 'Glowing sea',
+  plasma: 'Sea of stellar plasma', quarks: 'Sea of quarks and gluons', strange: 'Sea of strange matter',
 };
+const FILLED = new Set([LOOK.plasma, LOOK.quarks, LOOK.strange]);
 export function seaState(geo, k, Y) {
   const s = geo.surface ? geo.surface[k] : SURFACE.AIR;
   const look = geo.look ? geo.look[k] : 0;
   if (s === SURFACE.SPACE) return 'void';
-  if (s === SURFACE.VOID) return 'empty';
+  if (s === SURFACE.VOID) return FILLED.has(look) ? LOOKS[look] : 'empty';
   if (s === SURFACE.AIRLESS || s === SURFACE.DRY) return look === LOOK.carbon ? 'tar' : 'basin';
   const T = cellTemp(geo, k, Y);
   const w = T < -12 ? 'ice' : T > 110 ? 'dry' : T > 60 ? 'steam' : 'water';

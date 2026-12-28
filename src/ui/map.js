@@ -4,7 +4,7 @@
 import { H, W, tileKey } from '../core/frame.js';
 import { fmtPop } from '../core/util.js';
 import { cultureCss, polityCss, FOCUS_FADE, FOCUS_ALPHA } from '../render.js';
-import { $, cssVar, esc, signed, speciesTag, surveyFacts } from './app.js';
+import { $, cssVar, esc, signed, spanYears, speciesTag, surveyFacts } from './app.js';
 import { CH, MAX_LOD, SIDE, createSurveyLayer, lodFor } from './survey.js';
 
 // Theme colours, read once per frame rather than once per sheet.
@@ -502,7 +502,7 @@ export function tooltipHtml(app, c, near = true) {
     return `<b>${name}</b><span>Unrevealed: ${surveyFacts(engine.survey(c.x, c.y)).join(', ')}.</span><span>${how}</span>`;
   }
   const info = engine.cell(c.x, c.y, c.k, undefined, app.Y);
-  const deg = `${Math.round(info.temp)} °C`;
+  const deg = `${info.temp >= 1e6 ? spanYears(info.temp) : Math.round(info.temp)} °C`;
   if (info.region < 0 || info.ocean) {
     return `<b>${info.seaName}</b><span>${name} · ${deg}</span>`;
   }

@@ -24,8 +24,8 @@ import { nationProfile } from './profile.js';
 import { BIOME, BIOME_NAMES, cellBiome, cellTemp, seaState, climateName, SEA_STATES } from './geo/index.js';
 import { development, divergence, eraShift, federationAt, FED_ERA } from './macro.js';
 import { cultureSpecies, habitatName, lineageAt, refreshSpecies, speciesInfo } from './species.js';
-import { habitable, planetAt, planetNote, PLANET_KINDS } from './planet.js';
-import { LAWS, LOOKS as LOOK_NAMES, PIGMENTS } from './physics.js';
+import { habitable, planetAt, planetName, planetNote } from './planet.js';
+import { LAWS, LOOKS as LOOK_NAMES, MEDIUM_TEMP, PIGMENTS } from './physics.js';
 import { rasterTile } from './render.js';
 
 // Terra's present-day neighbours, revealed in a new world.
@@ -130,10 +130,12 @@ export class BigEarth extends Emitter {
     const geo = this.sheet(x, y);
     const k = j === undefined ? i : j * W + i;
     const biome = cellBiome(geo, k, Y);
+    const sea = seaState(geo, k, Y);
     const out = {
-      x, y, k, biome, biomeName: BIOME_NAMES[biome], temp: cellTemp(geo, k, Y), elev: geo.elev[k],
-      ocean: biome === BIOME.OCEAN, sea: biome === BIOME.OCEAN ? seaState(geo, k, Y) : null,
-      seaName: SEA_STATES[seaState(geo, k, Y)],
+      // a sea of plasma, quarks or strange matter is as hot as what fills it
+      x, y, k, biome, biomeName: BIOME_NAMES[biome], temp: MEDIUM_TEMP[sea] ?? cellTemp(geo, k, Y), elev: geo.elev[k],
+      ocean: biome === BIOME.OCEAN, sea: biome === BIOME.OCEAN ? sea : null,
+      seaName: SEA_STATES[sea],
       region: geo.region[k], revealed: false,
     };
     const st = this.stateAt(x, y, Y);
@@ -193,7 +195,7 @@ export class BigEarth extends Emitter {
   // Cheap: it doesn't build the sheet's geography.
   planet(x, y) {
     const p = planetAt(this.seed, x, y);
-    return { ...p, name: PLANET_KINDS[p.kind], note: planetNote(p) };
+    return { ...p, name: planetName(p), note: planetNote(p) };
   }
   // Years this sheet's development runs ahead (+) or behind (-) Terra's.
   drift(x, y, Y = this.year) { return eraShift(this.seed, x + 0.5, y + 0.5, Y); }

@@ -29,7 +29,12 @@
 //                diproton so that the Big Bang burned the hydrogen (Dyson 1971),
 //                or weaker, so the deuteron comes apart and no star can light;
 //                gravity so strong that the stars burned out long ago; a weak
-//                force so strong that everything is radioactive.
+//                force so strong that everything is radioactive. A collapsing
+//                universe late in its fall, whose sky has grown hotter than its
+//                stars and boiled them into plasma; or in its last microseconds,
+//                hot enough to melt protons into a sea of quarks and gluons.
+//                Strange matter more stable than nuclei (Bodmer 1971, Witten
+//                1984), which over the ages eats every star and planet.
 //   LAWS_ERA     Other laws altogether: more or fewer dimensions of space, in
 //                which no orbit or atom is stable (Ehrenfest 1917, Tegmark 1997),
 //                or a Higgs field strong enough that protons decay and no atom
@@ -39,7 +44,9 @@
 // in other colours, their pigments tuned to starlight that isn't the Sun's (as
 // Kiang 2007 worked out for other stars: black under dim red ones); carbon
 // worlds of graphite, diamond and tar (Kuchner and Seager 2005); seas glowing
-// with Cherenkov light; crystal worlds faceted along space's grain.
+// with Cherenkov light; crystal worlds faceted along space's grain. And where a
+// universe has no planets, its space may be filled: with stellar plasma, a
+// quark sea, or strange matter.
 //
 // Some universes at every stage can still hold life. Like a planet (planet.js),
 // a universe is drawn once per sheet, and the odds of each outcome grow with
@@ -63,14 +70,19 @@ export const LAWS_ERA = 1e17;        // other laws, spread out by 1000 times thi
  * @property {boolean} water    whether there is water
  * @property {boolean} life     whether its chemistry allows life
  * @property {string} look      '' for Terra's; else a key of LOOKS: how it looks strange
+ * @property {number|null} heat deg C of what fills its space where there are no
+ *                              planets; null for nothing (empty, near absolute zero)
  */
 
 /** @type {Physics} */
-export const TERRA_PHYSICS = Object.freeze({ law: '', dT: 0, planets: true, water: true, life: true, look: '' });
+export const TERRA_PHYSICS = Object.freeze({ law: '', dT: 0, planets: true, water: true, life: true, look: '', heat: null });
 
 // Each stage's outcomes and odds. '' falls through to the stage before.
 const CONSTANTS = [['carbonless', 0.25], ['oxygenless', 0.2], ['tuned', 0.55]];
-const VACUA = [['weakless', 0.18], ['void', 0.18], ['crunch', 0.1], ['helium', 0.1], ['starless', 0.1], ['burnt', 0.1], ['radiant', 0.1], ['', 0.14]];
+const VACUA = [
+  ['weakless', 0.15], ['void', 0.12], ['crunch', 0.08], ['plasma', 0.06], ['quarks', 0.06], ['helium', 0.08],
+  ['starless', 0.07], ['burnt', 0.08], ['radiant', 0.08], ['strange', 0.07], ['', 0.15],
+];
 const LAWS_TABLE = [['dimensions', 0.2], ['atomless', 0.12], ['lattice', 0.15], ['', 0.53]];
 
 // Strange looks, with a short name for each. The plant colours show only where
@@ -78,8 +90,17 @@ const LAWS_TABLE = [['dimensions', 0.2], ['atomless', 0.12], ['lattice', 0.15], 
 export const LOOKS = {
   purple: 'purple plants', black: 'black plants', red: 'red plants', blue: 'blue plants', gold: 'golden plants',
   carbon: 'graphite, diamond and tar', radiant: 'glowing seas', lattice: 'crystal facets',
+  plasma: 'a sea of plasma', quarks: 'a sea of quarks and gluons', strange: 'a sea of strange matter',
 };
 export const PIGMENTS = ['purple', 'black', 'red', 'blue', 'gold'];
+// What fills a universe with no planets, where anything does, and how hot it is
+// (deg C): plasma as hot as the Sun's surface; quarks melted free at over two
+// trillion degrees; strange matter cold.
+export const MEDIA = ['plasma', 'quarks', 'strange'];
+export const MEDIUM_TEMP = { plasma: 5500, quarks: 2e12, strange: -270 };
+// what the hot seas scorch their neighbours' edges with: the Sun's surface,
+// as hot as the plasma (the quark sea is far hotter still)
+const SCORCH = MEDIUM_TEMP.plasma;
 // how often a livable universe's plants differ, and in what colour: under a
 // universe's own starlight, any; under weakless dim stars, mostly dark
 const PIGMENT_ODDS = {
@@ -141,6 +162,18 @@ export const LAWS = {
     name: 'everything radioactive', life: false, look: 'radiant',
     note: () => `${VACUUM}, whose weak force is far stronger than Terra's: elements that are stable on Terra decay here, and everything is radioactive. Its seas glow blue with Cherenkov light, like a reactor's cooling pond, and nothing lives.`,
   },
+  plasma: {
+    name: 'collapsing, its stars boiled away', planets: false, life: false, look: 'plasma', heat: SCORCH,
+    note: () => `${VACUUM}, whose dark energy is negative, and it is far into falling back together: its sky has grown hotter than its stars and boiled them away, and every planet with them. What is left is a sea of plasma, glowing like the surface of a star and churning in cells a thousand kilometres across, as the Sun's surface does.`,
+  },
+  quarks: {
+    name: 'collapsing, in its last microseconds', planets: false, life: false, look: 'quarks', heat: SCORCH,
+    note: () => `${VACUUM}, whose dark energy is negative, and it is in the last microseconds of falling back together. Everything is hotter than two trillion degrees, so hot that atoms, and then protons and neutrons, have melted into a dense sea of quarks and gluons: Terra's universe in its first microseconds, run backwards.`,
+  },
+  strange: {
+    name: 'strange matter more stable than atoms', planets: false, life: false, look: 'strange',
+    note: () => `${VACUUM}, in which strange matter, a dense soup of up, down and strange quarks, is more stable than atomic nuclei, as Bodmer and Witten wondered Terra's might be. A speck of it turns whatever it touches into more of itself, and over the ages it has eaten every star and planet: all that is left is a cold, dense sea of quarks, mirror-bright.`,
+  },
   dimensions: {
     name: 'other dimensions', planets: false,
     note: () => `${OTHER}: its space does not have three dimensions. With more, no orbit and no atom is stable; with fewer, nothing complex holds together. There is nothing here to stand on, or to see.`,
@@ -174,7 +207,7 @@ export function physicsFor(seed, x, y, pod) {
   return {
     law,
     dT: L.dT ? L.dT(logRamp(pod, BIG_BANG, 10 * BIG_BANG), u('dT')) : 0,
-    planets: L.planets !== false, water: L.water !== false, life: L.life !== false, look,
+    planets: L.planets !== false, water: L.water !== false, life: L.life !== false, look, heat: L.heat ?? null,
   };
 }
 
