@@ -17,9 +17,9 @@ DOM outside `src/ui`.
 | `core/` | `frame.js`: grid, sheet coordinates, timeline, technology eras. `random.js`: hashes, seeded RNG, noise. `util.js`: maths, number formats, LRU, event emitter | all three | — |
 | `data/` | Natural Earth outlines (generated), Terra's hand-authored history, its language families | all | — |
 | `names.js` | Phonologies; place, people and ruler names | itself | core |
-| `macro.js` | The macro layer: point of divergence and drift from Terra, development, state-share and unity targets, territorial federations. Pure functions of (seed, position, year) | itself | core |
+| `macro.js` | The macro layer: point of divergence and drift from Terra, development, state-share and unity targets, territorial federations, and the regions that lineages and universes cluster in. Pure functions of (seed, position, year) | itself | core |
 | `species.js` | Which lineage became sapient where (from the point of divergence), and what each species is like | itself | core, macro |
-| `physics.js` | The laws of nature of each sheet's universe, past the Big Bang: which law differs, whether it allows planets, water and life, and how it looks strange (from the point of divergence) | itself | core, macro |
+| `physics.js` | The laws of nature of each sheet's universe, past the Big Bang: which law differs, whether it allows planets, water and life, and how it looks strange (from the point of divergence, in families of neighbouring worlds) | itself | core, macro |
 | `planet.js` | What kind of planet each sheet is, and its sky: tilt, day, year, orbit, moons, star (from the point of divergence), and its physics | itself | core, macro, physics |
 | `geo/` | Physical geography of a sheet, built and cached per seed by an `Atlas`. Private: `climate.js` (sea level, ice, climate field, biomes), `bands.js` (which way each place's north points: continuous climate belts), `blend.js` (each world's planet and physics, blended into its neighbours at the edges, its look included), `terrain.js`, `provinces.js`, `terra.js` (real Earth's sheet) | `index.js` | core, data, planet |
 | `world/` | `world.js`: `World` (registries of peoples, states, blocs, generated tiles) and snapshots. `stats.js`: population, economy, queries. Private: `save.js` (the save format) | `world.js`, `stats.js` | core, geo, names, data |

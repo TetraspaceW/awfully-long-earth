@@ -84,6 +84,8 @@ test('save and load round-trip, keeping game data in ext', () => {
   assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 4 }), /unknown save version/);
   // and version 5 before seas of plasma, quarks and strange matter
   assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 5 }), /unknown save version/);
+  // and version 6 before universes came in families
+  assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 6 }), /unknown save version/);
 });
 
 test('custom map modes plug into the rasteriser', () => {
@@ -149,10 +151,10 @@ test('the survey describes any sheet without generating it', () => {
   // past the Big Bang, other physics (see physics.js): stars that make no
   // carbon leave seas and air but nothing alive; where no planets form, empty
   // space, the same in every mode
-  const dead = far.survey(1000, 1000), empty = far.survey(119, 993);
+  const dead = far.survey(-283, 416), empty = far.survey(0, 1114);
   assert.equal(dead.law.id, 'carbonless');
   assert.ok(dead.climate && dead.water && !dead.life && !dead.lineage && !dead.sapient);
-  assert.equal(far.lineage(1000, 1000), null);
+  assert.equal(far.lineage(-283, 416), null);
   assert.equal(empty.planet, 'void');
   assert.ok(empty.law && !empty.climate && !empty.lineage);
   assert.equal(new Set(mapModes().map((m) => String(surveyRgb(m.id, empty)))).size, 1);

@@ -22,6 +22,21 @@ import { hashN } from './core/random.js';
 
 export const u01 = (...k) => hashN(...k) / 4294967296;
 
+// The region holding (gx, gy), in sheet units, on a jittered grid of regions
+// about `size` sheets across (a Voronoi tessellation), as an id "i,j". Draws
+// keyed by the region are shared by every sheet in it, so whatever they decide
+// comes in clusters.
+export function regionOf(seed, tag, size, gx, gy) {
+  const cx = Math.floor(gx / size), cy = Math.floor(gy / size);
+  let best = Infinity, id = '';
+  for (let j = cy - 1; j <= cy + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) {
+    const px = (i + u01(seed, tag + 'x', i, j)) * size, py = (j + u01(seed, tag + 'y', i, j)) * size;
+    const d = (px - gx) ** 2 + (py - gy) ** 2;
+    if (d < best) { best = d; id = `${i},${j}`; }
+  }
+  return id;
+}
+
 // Smooth noise in [0,1] over space and time. Lattice every `scale` sheets and
 // `period` years. Big Earth is an endless plane, so nothing repeats.
 export function field(seed, tag, gx, gy, Y, period, scale = 2) {

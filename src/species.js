@@ -12,7 +12,7 @@
 // divergence rules it out, or across regions about 1000 sheets wide.
 
 import { hashN } from './core/random.js';
-import { divergence } from './macro.js';
+import { divergence, regionOf } from './macro.js';
 
 const u01 = (...k) => hashN(...k) / 4294967296;
 
@@ -191,16 +191,7 @@ export function availableSpecies(pod) {
 // holds until divergence rules it out or the region ends. Like the 300 sheets it takes to leave Terra's
 // humans behind, it takes a long way to leave any lineage.
 const REGION = 1000;
-function regionId(seed, gx, gy) {
-  const cx = Math.floor(gx / REGION), cy = Math.floor(gy / REGION);
-  let best = Infinity, id = '';
-  for (let j = cy - 1; j <= cy + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) {
-    const px = (i + u01(seed, 'regionx', i, j)) * REGION, py = (j + u01(seed, 'regiony', i, j)) * REGION;
-    const d = (px - gx) ** 2 + (py - gy) ** 2;
-    if (d < best) { best = d; id = `${i},${j}`; }
-  }
-  return id;
-}
+const regionId = (seed, gx, gy) => regionOf(seed, 'region', REGION, gx, gy);
 
 // availableSpecies() weights each lineage by weight * sqrt(pod / branch); the
 // pod cancels between lineages, so a fixed weight per lineage gives the same odds.

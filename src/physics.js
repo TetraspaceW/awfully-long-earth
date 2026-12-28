@@ -48,18 +48,29 @@
 // universe has no planets, its space may be filled: with stellar plasma, a
 // quark sea, or strange matter.
 //
-// Some universes at every stage can still hold life. Like a planet (planet.js),
-// a universe is drawn once per sheet, and the odds of each outcome grow with
-// the point of divergence. The stages' spacing is a choice, made so they spread
-// across the plane: other constants start about a thousand sheets out, other
-// vacua a few thousand, other laws ten thousand or so.
+// Some universes at every stage can still hold life. The odds of each outcome
+// grow with the point of divergence. The stages' spacing is a choice, made so
+// they spread across the plane: other constants start about a thousand sheets
+// out, other vacua a few thousand, other laws ten thousand or so.
+//
+// Universes come in families, as lineages do (species.js). Bubbles that formed
+// near one another in their parent's history descend from the same branch of
+// the landscape, so neighbouring worlds share their physics: each stage's draws
+// are made once per region, not per sheet, and a region's physics holds
+// wherever its worlds parted far enough back. The deeper the stage, the older
+// the branch and the wider its region (STAGE_REGION), so families nest: other
+// laws over regions a thousand sheets across, other vacua within them, other
+// constants within those. Regions' borders wander, and inside a region the line
+// where its physics begins follows the point of divergence, ragged as that is.
 
 import { logRamp, pick } from './core/util.js';
-import { u01 } from './macro.js';
+import { field, regionOf, u01 } from './macro.js';
 
 export const BIG_BANG = 1.38e10;     // the age of Terra's universe
 export const VACUUM_ERA = 1.38e12;   // other vacua, spread out by 100 times this
 export const LAWS_ERA = 1e17;        // other laws, spread out by 1000 times this
+// sheets across a family of universes, by stage
+export const STAGE_REGION = { constants: 150, vacuum: 400, laws: 1000 };
 
 /**
  * @typedef {object} Physics
@@ -194,11 +205,26 @@ export const LAWS = {
  */
 export function physicsFor(seed, x, y, pod) {
   if (pod < BIG_BANG) return TERRA_PHYSICS;
-  const u = (t) => u01(seed, 'physics', x, y, t);
-  let law = '';
-  if (u('laws?') < logRamp(pod, LAWS_ERA, 1000 * LAWS_ERA)) law = pick(LAWS_TABLE, u('laws'));
-  if (!law && u('vacuum?') < logRamp(pod, VACUUM_ERA, 100 * VACUUM_ERA)) law = pick(VACUA, u('vacuum'));
-  if (!law && u('constants?') < logRamp(pod, BIG_BANG, 10 * BIG_BANG)) law = pick(CONSTANTS, u('constants'));
+  // a stage's draws, shared across its region: one family of universes. The
+  // place is warped first, so the regions' borders wander instead of running
+  // straight.
+  const draw = (stage) => {
+    const size = STAGE_REGION[stage], gx = x + 0.5, gy = y + 0.5;
+    const n = (t, sc) => size * (2 * field(seed, 'physics-warp' + t + stage, gx, gy, 0, Infinity, sc) - 1);
+    const wx = gx + 0.35 * n('x', size / 2) + 0.12 * n('x2', size / 7);
+    const wy = gy + 0.35 * n('y', size / 2) + 0.12 * n('y2', size / 7);
+    const region = regionOf(seed, 'physics-' + stage, size, wx, wy);
+    return (t) => u01(seed, 'physics', stage, region, t);
+  };
+  let law = '', u = null;
+  const stage = (name, start, spread, table) => {
+    if (law) return;
+    const d = draw(name);
+    if (d('past?') < logRamp(pod, start, spread * start)) { law = pick(table, d('law')); u = d; }
+  };
+  stage('laws', LAWS_ERA, 1000, LAWS_TABLE);
+  stage('vacuum', VACUUM_ERA, 100, VACUA);
+  stage('constants', BIG_BANG, 10, CONSTANTS);
   if (!law) return TERRA_PHYSICS;
   const L = LAWS[law];
   let look = L.look || '';

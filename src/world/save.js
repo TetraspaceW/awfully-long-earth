@@ -21,8 +21,10 @@
 // places, and crystal worlds grow faceted land, so version-4 saves are not loaded.
 // Version 6: seas of plasma, quarks and strange matter fill some universes with
 // no planets, and take other far worlds' places, so version-5 saves are not loaded.
+// Version 7: universes come in families, so far worlds' physics changed, and
+// version-6 saves are not loaded.
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 // MIGRATIONS[v] turns a version-v save object into a version-(v+1) one.
 const MIGRATIONS = {};

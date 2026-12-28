@@ -17,12 +17,12 @@ const inner = (k) => { const i = k % W, j = (k / W) | 0; return i >= EDGE && i <
 // Every sheet sampled on rings out from Terra in seed 20000; the first found
 // under each law, and the first that is also an Earth (not a Gap, an ocean or
 // a small world).
-const sampled = [];
+const sampled = [], coords = [];
 const first = new Map(), firstEarth = new Map();
 for (let r = 300; r < 6000; r += 97) for (let a = 0; a < 60; a++) {
   const x = Math.round(r * Math.cos(a)), y = Math.round(r * Math.sin(a));
   const p = planetAt(20000, x, y);
-  sampled.push(p);
+  sampled.push(p); coords.push([x, y]);
   if (p.physics.law && !first.has(p.physics.law)) first.set(p.physics.law, [x, y, p]);
   if (p.physics.law && p.kind === 'earth' && !firstEarth.has(p.physics.law)) firstEarth.set(p.physics.law, [x, y, p]);
 }
@@ -181,14 +181,17 @@ test('a look runs on across a sheet edge, its border ragged but unbroken', () =>
 
 test('some universes with no planets are filled: plasma, quarks, strange matter', () => {
   for (const law of FILLED) {
-    // one with no universe beside it that has no planets either, and a planet
-    // to the east, the nearest found
+    // one at the edge of its family, a planet to the east, and every universe
+    // beside it with no planets filled the same way, the nearest found
     let at = null;
-    for (let r = 300; r < 12000 && !at; r += 97) for (let a = 0; a < 60 && !at; a++) {
+    for (let r = 300; r < 12000 && !at; r += 37) for (let a = 0; a < 90 && !at; a++) {
       const x = Math.round(r * Math.cos(a)), y = Math.round(r * Math.sin(a));
-      if (planetAt(20000, x, y).physics.law !== law || planetAt(20000, x + 1, y).kind === 'gap') continue;
+      if (planetAt(20000, x, y).physics.law !== law || ['gap', 'void'].includes(planetAt(20000, x + 1, y).kind)) continue;
       let ok = true;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) ok &&= planetAt(20000, x + dx, y + dy).kind !== 'void';
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const n = planetAt(20000, x + dx, y + dy);
+        if (n.kind === 'void' && n.physics.look !== law) ok = false;
+      }
       if (ok) at = [x, y];
     }
     assert.ok(at, `no ${law} universe among planets`);
@@ -211,4 +214,18 @@ test('some universes with no planets are filled: plasma, quarks, strange matter'
     if (law === 'strange') assert.ok(hottest < 100, `${hottest} °C beside a cold sea`);
     else assert.ok(hottest > 525, `only ${hottest} °C beside a ${law} sea`);
   }
+});
+
+test('universes come in families: neighbouring worlds mostly share their physics', () => {
+  let pairs = 0, same = 0, apart = 0, apartSame = 0;
+  for (const [s, p] of sampled.entries()) {
+    if (!p.physics.law) continue;
+    const [x, y] = coords[s];
+    const n = planetAt(20000, x + 1, y), far = planetAt(20000, x + 2000, y);
+    if (n.physics.law) { pairs++; if (n.physics.law === p.physics.law) same++; }
+    if (far.physics.law) { apart++; if (far.physics.law === p.physics.law) apartSame++; }
+  }
+  assert.ok(pairs > 300 && same / pairs > 0.85, `${same} of ${pairs} neighbours share their physics`);
+  // but not across thousands of sheets
+  assert.ok(apartSame / apart < 0.4, `${apartSame} of ${apart} worlds 2,000 sheets apart share it`);
 });

@@ -312,6 +312,15 @@ and some universes at every stage can still hold life:
 | Over 1.38 trillion years, spreading fully by 138 trillion | Another vacuum: the same kinds of particles and forces in quite different strengths, the fine-tuning literature's universes. **No weak force**, yet stars (small and dim) and life, its plants often dark to catch their feeble light. A weak force far stronger, so **everything is radioactive** and seas glow blue with Cherenkov light. Dark energy so strong that **no galaxy or star formed**: empty space. Dark energy negative, so the universe is **falling back together** and its sky is a furnace, hot enough on some worlds that the rock glows red through a cracked crust; further into the fall, its sky outshines its stars and has **boiled everything into plasma**, churning like the Sun's surface; and in its last microseconds, protons have melted into **a sea of quarks and gluons**. A strong force a few percent stronger, so **the Big Bang burned the hydrogen** and there is no water; or weaker, so **no star ever lit**. Gravity so strong that **the stars burned out** long ago, leaving worlds frozen in the dark. Quark masses at which **strange matter** is more stable than nuclei, so over the ages it has eaten every star and planet, leaving a cold, mirror-bright quark sea |
 | Over 100 quadrillion years, spreading fully by 100 quintillion | Other laws altogether: **other numbers of dimensions**, in which no orbit or atom is stable, or **no atoms**, the proton decaying away: empty space. Or **space with a grain**, a lattice that everything grows along: crystal worlds of hexagonal facets and terraces, in colours Terra's light has no names for |
 
+Universes come in families, as lineages do. Bubbles that formed near one another
+descend from the same branch of the landscape, so neighbouring worlds share
+their physics. A family's physics holds over a region whose borders wander:
+families of other laws span about a thousand sheets, other vacua a few hundred
+within them, and other constants about 150. Inside a family, the line where its
+physics begins follows how far back its worlds parted. So a sea of quarks can
+stretch across hundreds of worlds, and purple plants grow on every Earth for a
+long way.
+
 Like planets, these blend into the neighbouring worlds near the edges: empty
 space opens out of the Gap or its neighbours' seas (and a hot sea of plasma or
 quarks scorches their edges until the rock glows), and dry or lifeless rock
