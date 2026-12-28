@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { BigEarth } from '../../src/engine.js';
 import { World } from '../../src/world/world.js';
 import { SAVE_VERSION } from '../../src/world/world.js';
-import { registerMapMode, mapModes } from '../../src/render.js';
+import { registerMapMode, mapModes, surveyRgb } from '../../src/render.js';
 import { W, H } from '../../src/core/frame.js';
 import { Atlas } from '../../src/geo/index.js';
 
@@ -78,6 +78,14 @@ test('save and load round-trip, keeping game data in ext', () => {
   assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 1 }), /unknown save version/);
   // version 2 was made on older geography, which its provinces no longer match
   assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 2 }), /unknown save version/);
+  // and version 3 on geography from before other physics
+  assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 3 }), /unknown save version/);
+  // and version 4 before glowing seas and crystal worlds
+  assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 4 }), /unknown save version/);
+  // and version 5 before seas of plasma, quarks and strange matter
+  assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 5 }), /unknown save version/);
+  // and version 6 before universes came in families
+  assert.throws(() => World.deserialize({ ...JSON.parse(json), v: 6 }), /unknown save version/);
 });
 
 test('custom map modes plug into the rasteriser', () => {
@@ -109,4 +117,78 @@ test('generated states and peoples record their home sheet', () => {
   for (const r of [...earth.world.polities.values(), ...earth.world.cultures.values()]) {
     if (r.home != null) assert.match(r.home, /^-?\d+,-?\d+$/);
   }
+});
+
+test('the survey describes any sheet without generating it', () => {
+  const far = BigEarth.create({ seed: 20000, ring: [] });
+  const terra = far.survey(0, 0);
+  assert.equal(terra.dT, 0);
+  assert.equal(terra.shift, 0);
+  assert.equal(terra.lineage.id, 'human');
+  assert.ok(terra.sapient && terra.tech > 9 && !terra.federation);
+  // far out, for this seed: a world of fish people in an interworld federation,
+  // a Venusian world where nothing can become sapient, and one whose lineage
+  // has not become sapient yet
+  const fish = far.survey(-334, 170);
+  assert.equal(fish.lineage.id, 'fish');
+  assert.ok(fish.sapient && fish.federation);
+  const venus = far.survey(700, -300);
+  assert.equal(venus.climate, 'Runaway greenhouse (Venusian)');
+  assert.ok(!venus.lineage && !venus.sapient && venus.tech === 0);
+  const early = far.survey(324, 505);
+  assert.ok(early.lineage && !early.sapient);
+  assert.ok(!terra.law && !fish.law && !early.law, 'Terra\'s physics, this side of the Big Bang');
+  // past Earth's formation, other planets (see planet.js): the Gap and a small
+  // world have no climate and nothing living on them, and look the same in
+  // every map mode
+  const gap = far.survey(-333, 170), small = far.survey(-253, 379), ocean = far.survey(-175, 421);
+  assert.deepEqual([fish.planet, gap.planet, small.planet, ocean.planet], ['earth', 'gap', 'small', 'ocean']);
+  for (const s of [gap, small]) {
+    assert.ok(s.climate === null && !s.lineage && !s.sapient && !s.federation && s.tech === 0);
+    assert.equal(new Set(mapModes().map((m) => String(surveyRgb(m.id, s)))).size, 1);
+  }
+  assert.equal(far.climate(-333, 170), null);
+  // past the Big Bang, other physics (see physics.js): stars that make no
+  // carbon leave seas and air but nothing alive; where no planets form, empty
+  // space, the same in every mode
+  const dead = far.survey(-283, 416), empty = far.survey(0, 1114);
+  assert.equal(dead.law.id, 'carbonless');
+  assert.ok(dead.climate && dead.water && !dead.life && !dead.lineage && !dead.sapient);
+  assert.equal(far.lineage(-283, 416), null);
+  assert.equal(empty.planet, 'void');
+  assert.ok(empty.law && !empty.climate && !empty.lineage);
+  assert.equal(new Set(mapModes().map((m) => String(surveyRgb(m.id, empty)))).size, 1);
+  assert.equal(ocean.dT, far.climate(-175, 421).dT, 'its orbit counted as the engine counts it');
+  // it agrees with the engine's other queries, and generates nothing
+  assert.equal(venus.dT, far.climate(700, -300).dT);
+  assert.equal(fish.shift, far.drift(-334, 170));
+  assert.equal(fish.pod, far.divergence(-334, 170));
+  assert.equal(far.world.tiles.size, 2, 'only Terra\'s own record');
+  // every map mode can colour it; modes without a survey colour show the climate
+  for (const m of mapModes()) {
+    const rgb = surveyRgb(m.id, fish);
+    assert.equal(rgb.length, 3);
+    assert.ok(rgb.every((v) => v >= 0 && v <= 255));
+  }
+  assert.deepEqual(surveyRgb('test-owned', venus), surveyRgb('terrain', venus));
+});
+
+test('an expedition reveals a sheet anywhere, and its neighbours can follow', () => {
+  const far = BigEarth.create({ seed: 20000, ring: [] });
+  const seen = [];
+  far.on('reveal', (e) => seen.push(e));
+  assert.equal(far.canReveal(-334, 170), false, 'not next to anything revealed');
+  assert.equal(far.reveal(-334, 170), null);
+  assert.ok(far.expedition(-334, 170));
+  assert.equal(far.expedition(-334, 170), null, 'cannot reveal twice');
+  assert.equal(seen.length, 1);
+  assert.ok(seen[0].expedition && seen[0].x === -334 && seen[0].y === 170);
+  // the world it finds is the one the survey promised
+  assert.equal(far.lineage(-334, 170).id, far.survey(-334, 170).lineage.id);
+  assert.ok(far.canReveal(-333, 170) && far.canReveal(-334, 169));
+  // its eastern neighbour is the Gap: revealed like any other, with nothing on it
+  assert.ok(far.reveal(-333, 170));
+  assert.equal(far.sheet(-333, 170).regions.length, 0);
+  const back = BigEarth.load(far.save());
+  assert.ok(back.isRevealed(-334, 170) && back.isRevealed(-333, 170));
 });

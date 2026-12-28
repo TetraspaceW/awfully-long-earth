@@ -8,6 +8,26 @@ export const clamp01 = (v) => Math.max(0, Math.min(1, v));
 // cubic smoothstep on [0, 1]
 export const fade = (t) => t * t * (3 - 2 * t);
 export const lerp = (a, b, t) => a + (b - a) * t;
+// 0 at a, 1 at b, smooth in log(p) between (for spans of years that cover
+// powers of ten)
+export const logRamp = (p, a, b) => fade(clamp(Math.log(p / a) / Math.log(b / a), 0, 1));
+// The hexagon holding point (x, y) on a lattice of pointy-topped hexagons of
+// size s (centre to corner): [centre x, centre y, axial q, axial r].
+export function hexAt(x, y, s) {
+  const q = (Math.sqrt(3) / 3 * x - y / 3) / s, r = (2 / 3 * y) / s;
+  let rq = Math.round(q), rr = Math.round(r);
+  const rs = Math.round(-q - r);
+  const dq = Math.abs(rq - q), dr = Math.abs(rr - r), ds = Math.abs(rs + q + r);
+  if (dq > dr && dq > ds) rq = -rr - rs;
+  else if (dr > ds) rr = -rq - rs;
+  return [s * Math.sqrt(3) * (rq + rr / 2), s * 1.5 * rr, rq, rr];
+}
+
+// The value drawn by u in [0, 1) from a table of [value, odds] (odds summing to 1).
+export function pick(table, u) {
+  for (const [v, p] of table) { if (u < p) return v; u -= p; }
+  return table[table.length - 1][0];
+}
 
 // Piecewise-linear lookup in a table of [x, y] points (flat beyond the ends).
 export function piecewise(pts, x) {

@@ -12,6 +12,18 @@ You start with Terra and its four neighbours. Click a `+` sheet next to a reveal
 **reveal** it. Each new sheet is filled in from its **boundary conditions**, meaning the
 revealed sheets around it.
 
+Zoom out and the map keeps going. Unrevealed worlds are drawn from Big Earth's
+large-scale patterns, which need nothing generated: their climates, who lives
+there and what era they are in. A hundred sheets out, some worlds have boiled
+into Venusian hothouses or frozen over. A few hundred out, other hominids take
+over from humans. A thousand out, other branches of life have become sapient,
+many worlds have no one sapient yet, and a few run millennia ahead of Terra in
+interworld federations. Thousands out, the planets themselves differ: ocean
+worlds, small airless worlds, and the Gap, where there is no Earth at all, only
+asteroids. Further out still, worlds parted from Terra before its universe
+began, and the laws of nature differ: stars that make no carbon, universes with
+no weak force, dark energy that tore space apart before any star could form. Click any world, however far, and **send an expedition** to reveal it.
+
 There is no time control: Big Earth exists only in its present. Other eras show up
 only as distance from Terra: the further out a sheet is, the further its
 development can run ahead of or behind Terra's timeline. Each sheet's present is
@@ -42,6 +54,8 @@ import { BigEarth } from './src/index.js';
 const earth = BigEarth.create({ seed: 20000 });
 earth.on('reveal', ({ x, y }) => console.log(`revealed ${earth.sheetName(x, y)}`));
 earth.reveal(2, 0);
+earth.expedition(-334, 170); // reveal a sheet anywhere, next to revealed ones or not
+earth.survey(700, -300);     // what is out there (planet, climate, lineage, era), generating nothing
 earth.cell(2, 0, 120, 60);   // what is at a cell: terrain, province, owner, people, technology
 earth.players(2000);         // leading powers
 ```
@@ -53,7 +67,20 @@ generation works and the extension points (map modes, events, saved game data).
 
 - **Click a `+` sheet** to reveal it. The panel's compass buttons reveal the selected
   sheet's north, west, east and south neighbours, or take you to them.
-- **Map buttons**: **Terra** recentres on Earth; **All** fits every revealed sheet.
+- **Zoom out** (scroll, or **Far out**) to see Big Earth beyond the revealed sheets,
+  as far as tens of thousands of sheets across the screen. Every map mode has a colour for
+  unrevealed worlds: federations for states, lineages for peoples and species,
+  their era's technology, and their climate for terrain, where worlds under other
+  physics can show stranger colours: tar-black carbon, glowing blue seas, crystal,
+  plants of other colours, and seas of plasma, quarks or strange matter. The Gap (black) and small airless worlds (pink) look the
+  same in every mode. Hover over a world to see
+  what is there; revealed sheets show as outlined specks.
+- **Send an expedition**: click any unrevealed world and the panel describes it
+  and offers an expedition, which reveals it on its own and takes you there. With
+  no revealed neighbours, it is shaped by the macro layer alone (see **Order
+  independence**). Its neighbours can then be revealed as usual.
+- **Map buttons**: **Terra** recentres on Earth; **All** fits every revealed sheet;
+  **Far out** zooms out to a few thousand sheets across.
 - **Map modes**: states, peoples (language families, where related peoples share
   hues), species, technology, population density, and terrain.
 - **Panel**: the leading powers on the sheet and across all revealed Big Earth
@@ -267,6 +294,43 @@ own sky, and the first lost or thrown Earths, start a few hundred sheets out.
 About 1,000 sheets out a twentieth of worlds are past Earth's formation; at
 10,000 sheets it is about three in five.
 
+### Other physics
+
+Past 13.8 billion years a world's history parted before Terra's universe
+began, so it is in another universe, and the laws of nature can differ too
+(`src/physics.js`). In eternal inflation, Terra's universe is one bubble in an
+inflating false vacuum that goes on forming others; in the string landscape,
+each bubble settles into one of a vast number of vacua with constants of their
+own, and bubbles form within bubbles, each a step across the landscape. A bubble
+that formed near ours in the parent's history is a few steps away; reaching
+further back crosses more. So the physics differs by degrees, in three stages,
+and some universes at every stage can still hold life:
+
+| Divergence | What can differ |
+|---|---|
+| Over 13.8 billion years (the Big Bang), spreading fully by 138 billion | The constants of nature, by a percent or so. Chemistry works as on Terra, but stars burn a little hotter or cooler (up to 18 °C either way), and shifts this small can make the resonance by which stars make carbon miss. One universe in four has **stars that make no carbon**: its planets have seas and air, but nothing lives. One in five has **stars that make no oxygen**, so no water: carbon worlds of graphite and diamond, with tar in their basins, lifeless. Where life arises under a universe's own starlight, its plants can be **purple, red, blue, gold or black**, their pigment tuned to that light as Terra's chlorophyll is to the Sun's |
+| Over 1.38 trillion years, spreading fully by 138 trillion | Another vacuum: the same kinds of particles and forces in quite different strengths, the fine-tuning literature's universes. **No weak force**, yet stars (small and dim) and life, its plants often dark to catch their feeble light. A weak force far stronger, so **everything is radioactive** and seas glow blue with Cherenkov light. Dark energy so strong that **no galaxy or star formed**: empty space. Dark energy negative, so the universe is **falling back together** and its sky is a furnace, hot enough on some worlds that the rock glows red through a cracked crust; further into the fall, its sky outshines its stars and has **boiled everything into plasma**, churning like the Sun's surface; and in its last microseconds, protons have melted into **a sea of quarks and gluons**. A strong force a few percent stronger, so **the Big Bang burned the hydrogen** and there is no water; or weaker, so **no star ever lit**. Gravity so strong that **the stars burned out** long ago, leaving worlds frozen in the dark. Quark masses at which **strange matter** is more stable than nuclei, so over the ages it has eaten every star and planet, leaving a cold, mirror-bright quark sea |
+| Over 100 quadrillion years, spreading fully by 100 quintillion | Other laws altogether: **other numbers of dimensions**, in which no orbit or atom is stable, or **no atoms**, the proton decaying away: empty space. Or **space with a grain**, a lattice that everything grows along: crystal worlds of hexagonal facets and terraces, in colours Terra's light has no names for |
+
+Universes come in families, as lineages do. Bubbles that formed near one another
+descend from the same branch of the landscape, so neighbouring worlds share
+their physics. A family's physics holds over a region whose borders wander:
+families of other laws span about a thousand sheets, other vacua a few hundred
+within them, and other constants about 150. Inside a family, the line where its
+physics begins follows how far back its worlds parted. So a sea of quarks can
+stretch across hundreds of worlds, and purple plants grow on every Earth for a
+long way.
+
+Like planets, these blend into the neighbouring worlds near the edges: empty
+space opens out of the Gap or its neighbours' seas (and a hot sea of plasma or
+quarks scorches their edges until the rock glows), and dry or lifeless rock
+gives way to green land along a ragged line, as purple plants give way to
+green. The stages' spacing is a choice,
+made so they spread across the plane: universes with constants of their own
+start about a thousand sheets out, other vacua a few thousand, other laws about
+ten thousand. A quarter of worlds 3,000 sheets out are past the Big Bang, and
+half at 10,000.
+
 ### Climate
 
 Big Earth has no single climate. Each place's climate state comes from a smooth
@@ -335,6 +399,7 @@ src/geo/        sheet geography and the Atlas; public entry geo/index.js
 src/macro.js    drift from Terra, macro targets, interworld federations
 src/species.js  which lineage became sapient where
 src/planet.js   other Earths: each world's planet and sky
+src/physics.js  other universes: each world's laws of nature
 src/world/      the World and its snapshots; population, economy, queries
 src/history/    sheet generation: the backstory millennium as a pipeline of systems
 src/terra.js    real Earth's 1-2000 CE record

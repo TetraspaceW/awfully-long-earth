@@ -5,11 +5,12 @@
 import { globalX, globalY, isTerra, posKey, CELLS, H, W, latOf, lonOf } from '../core/frame.js';
 import { LRU } from '../core/util.js';
 import { annotateTerraSheet, terraTerrain, terraProvinces } from './terra.js';
-import { BARREN_MOIST, SURFACE, climateAt, climateShift, climateZ, terrainSeed } from './climate.js';
+import { BARREN_MOIST, LIFELESS_MOIST, LOOK, SURFACE, climateAt, climateShift, climateZ, terrainSeed } from './climate.js';
 import { bfsDistance, buildRegions } from './provinces.js';
 import { baseMoist, baseTemp, blendTowardsTerra, noiseElev, noiseMoist, noiseTemp, riverNoise } from './terrain.js';
 import { latitudes } from './bands.js';
-import { SMALL_WORLD_COLD, SPACE_TEMP, past, planetFields } from './blend.js';
+import { LATTICE_HEX, SMALL_WORLD_COLD, SPACE_TEMP, past, planetFields } from './blend.js';
+import { hexAt } from '../core/util.js';
 import { TERRA_PLANET, planetAt } from '../planet.js';
 
 // One sheet's physical geography: elevation, climate, biomes and provinces.
@@ -46,9 +47,12 @@ import { TERRA_PLANET, planetAt } from '../planet.js';
  * @property {import('../planet.js').Planet} planet  what kind of planet it is
  * @property {Float32Array} elev   per cell; 0 = today's sea level
  * @property {Float32Array} temp   per cell, deg C today
- * @property {Float32Array} moist  per cell; >= 1.5 marks a fertile river valley, BARREN_MOIST airless land
+ * @property {Float32Array} moist  per cell; >= 1.5 marks a fertile river valley, BARREN_MOIST airless or
+ *                                 waterless land, LIFELESS_MOIST lifeless land
  * @property {Uint8Array} land     per cell, today
- * @property {Uint8Array} surface  per cell, SURFACE: air, airless (a small world) or open space (the Gap)
+ * @property {Uint8Array} surface  per cell, SURFACE: air, airless (a small world), open space (the Gap),
+ *                                 empty space, dry or lifeless (other physics)
+ * @property {Uint8Array|null} look  per cell, LOOK: how it looks strange under other physics (null: never)
  * @property {Int16Array} region   per cell: province id, or -1
  * @property {Region[]} regions
  */
@@ -60,7 +64,8 @@ export function buildSheet(worldSeed, x, y) {
   const elev = new Float32Array(CELLS);
   const temp = new Float32Array(CELLS);
   const moist = new Float32Array(CELLS);
-  const surface = new Uint8Array(CELLS);   // SURFACE: air, airless or open space
+  const surface = new Uint8Array(CELLS);   // SURFACE: air, airless, open space...
+  let look = null;                         // LOOK, where any world near differs
   const seed = terrainSeed(worldSeed);
   const pf = earth ? null : planetFields(worldSeed, seed, x, y);
   const alat = earth ? null : latitudes(seed, x, y);
@@ -71,10 +76,24 @@ export function buildSheet(worldSeed, x, y) {
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) elev[j * W + i] = noiseElev(seed, globalX(x, i), globalY(y, j));
     blendTowardsTerra(x, y, elev, terraTerrain().elev);
     if (pf) {
+      if (pf.lookAt) look = new Uint8Array(CELLS);
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
         const k = j * W + i, X = globalX(x, i), Y = globalY(y, j);
         elev[k] -= pf.sea[k];
-        if (past(seed, X, Y, pf.space[k], 81)) { surface[k] = SURFACE.SPACE; elev[k] = -1; } else if (past(seed, X, Y, pf.airless[k], 83)) surface[k] = SURFACE.AIRLESS;
+        if (past(seed, X, Y, pf.space[k], 81)) {
+          // open space: the Gap's asteroids, or nothing at all where no planets form
+          surface[k] = past(seed, X, Y, pf.empty[k] / pf.space[k], 85) ? SURFACE.VOID : SURFACE.SPACE;
+          elev[k] = -1;
+        } else if (past(seed, X, Y, pf.airless[k], 83)) surface[k] = SURFACE.AIRLESS;
+        else if (past(seed, X, Y, pf.dry[k], 87)) surface[k] = SURFACE.DRY;
+        else if (past(seed, X, Y, pf.dead[k], 89)) surface[k] = SURFACE.LIFELESS;
+        if (look) look[k] = pf.lookAt(i, j, surface[k] === SURFACE.VOID);
+        // a crystal world grows along space's grain: hexagons and terraces
+        if (look && look[k] === LOOK.lattice && surface[k] !== SURFACE.SPACE && surface[k] !== SURFACE.VOID) {
+          const [cx, cy] = hexAt(X, Y, LATTICE_HEX);
+          const e = noiseElev(seed, cx, cy) - pf.sea[k];
+          elev[k] = e > 0 ? (Math.floor(e / 0.07) + 0.5) * 0.07 : e;
+        }
       }
     }
   }
@@ -97,19 +116,24 @@ export function buildSheet(worldSeed, x, y) {
     if (!pf) {
       temp[k] = baseTemp(alat[k], elev[k]) + climateShift(climateZ(seed, X, Y)) + 4 * noiseTemp(seed, X, Y);
     } else {
-      // an airless world keeps no greenhouse, and is a Mars; open space is colder still
+      // an airless world keeps no greenhouse, and is a Mars; open space is colder
+      // still, unless something hot fills it
       const air = 1 - pf.airless[k];
       let T = baseTemp(alat[k], elev[k], pf.g[k]) + pf.dT[k] + air * climateShift(climateZ(seed, X, Y))
         + (1 - air) * SMALL_WORLD_COLD + 4 * noiseTemp(seed, X, Y);
-      T += pf.space[k] * (SPACE_TEMP - T);
+      T += pf.space[k] * ((pf.spaceT ? pf.spaceT[k] : SPACE_TEMP) - T);
       temp[k] = T;
     }
-    if (surface[k]) { moist[k] = surface[k] === SURFACE.AIRLESS ? BARREN_MOIST : 0; continue; }
+    if (surface[k]) {
+      const s = surface[k];
+      moist[k] = s === SURFACE.AIRLESS || s === SURFACE.DRY ? BARREN_MOIST : s === SURFACE.LIFELESS ? LIFELESS_MOIST : 0;
+      continue;
+    }
     moist[k] = baseMoist(alat[k], coast, noiseMoist(seed, X, Y));
     if (elev[k] >= 0 && moist[k] < 0.45 && temp[k] > 8 && riverNoise(seed, X, Y) > 0.62) moist[k] = 2;
   }
 
-  const geo = { x, y, earth, planet, elev, temp, moist, land, surface, name: null };
+  const geo = { x, y, earth, planet, elev, temp, moist, land, surface, look, name: null };
   buildRegions(geo, worldSeed, earth ? terraProvinces : null);
   if (earth) annotateTerraSheet(geo);
   return geo;
@@ -162,7 +186,8 @@ export class Atlas {
 }
 const shared = new Map();
 
-export { BIOME, BIOME_NAMES, HAB, classify } from './climate.js';
+export { BIOME, BIOME_NAMES, HAB, LOOK, LOOKS, SURFACE, classify } from './climate.js';
+export { LATTICE_HEX } from './blend.js';
 export { regionCapacity, cellTemp, cellBiome, seaState, SEA_STATES } from './climate.js';
 export { climateAt, climateName, climateShift, terrainSeed } from './climate.js';
 export { seaLevel, tempOffset, MIN_SEA } from './climate.js';

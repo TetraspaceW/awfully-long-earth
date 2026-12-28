@@ -22,6 +22,21 @@ import { hashN } from './core/random.js';
 
 export const u01 = (...k) => hashN(...k) / 4294967296;
 
+// The region holding (gx, gy), in sheet units, on a jittered grid of regions
+// about `size` sheets across (a Voronoi tessellation), as an id "i,j". Draws
+// keyed by the region are shared by every sheet in it, so whatever they decide
+// comes in clusters.
+export function regionOf(seed, tag, size, gx, gy) {
+  const cx = Math.floor(gx / size), cy = Math.floor(gy / size);
+  let best = Infinity, id = '';
+  for (let j = cy - 1; j <= cy + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) {
+    const px = (i + u01(seed, tag + 'x', i, j)) * size, py = (j + u01(seed, tag + 'y', i, j)) * size;
+    const d = (px - gx) ** 2 + (py - gy) ** 2;
+    if (d < best) { best = d; id = `${i},${j}`; }
+  }
+  return id;
+}
+
 // Smooth noise in [0,1] over space and time. Lattice every `scale` sheets and
 // `period` years. Big Earth is an endless plane, so nothing repeats.
 export function field(seed, tag, gx, gy, Y, period, scale = 2) {
@@ -118,10 +133,19 @@ export function podYears(u) {
   return a * POD_STEP <= POD_KNEE ? a * POD_STEP : POD_KNEE * Math.exp(Math.min(690, POD_SWING * a - 1));
 }
 
-// Divergence coordinate of a place: 0 over Terra's area.
+// Divergence coordinate of a place: 0 over Terra's area. Memoised: the era
+// shift and the sapient lineage both start from it.
+const podMemo = new Map();
 function podCoord(seed, gx, gy, Y) {
-  const tx = clamp(gx, 0, 1), ty = clamp(gy, 0, 1);
-  return podField(seed, gx, gy, Y, tx, ty, terraDistance(gx, gy));
+  const key = `${seed}|${gx}|${gy}|${Y}`;
+  let v = podMemo.get(key);
+  if (v === undefined) {
+    const tx = clamp(gx, 0, 1), ty = clamp(gy, 0, 1);
+    v = podField(seed, gx, gy, Y, tx, ty, terraDistance(gx, gy));
+    if (podMemo.size > 200000) podMemo.clear();
+    podMemo.set(key, v);
+  }
+  return v;
 }
 
 // How long ago this place's history parted from Terra's.
